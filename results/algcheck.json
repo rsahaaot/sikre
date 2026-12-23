@@ -1,0 +1,182 @@
+{
+ "detail": [
+  {
+   "design": "V = IK + A_t + b*B  (superseded)",
+   "outsider_verifies": false,
+   "E3/E5 root key, no identity": {
+    "forgeable": true,
+    "witness": {
+     "A": "-1*ik"
+    },
+    "key": "b_pub"
+   },
+   "E6 identity, no root key": {
+    "forgeable": true,
+    "witness": {
+     "A": "-1*b_pub"
+    },
+    "key": "ik"
+   },
+   "outsider, neither": {
+    "forgeable": true,
+    "witness": {
+     "A": "-1*b_pub + -1*ik"
+    },
+    "key": "0"
+   },
+   "both secrets": {
+    "forgeable": true,
+    "witness": {
+     "A": "0"
+    },
+    "key": "b_pub + ik"
+   }
+  },
+  {
+   "design": "V = IK + b*B  (shipped)",
+   "outsider_verifies": false,
+   "E3/E5 root key, no identity": {
+    "forgeable": false,
+    "witness": null,
+    "key": null
+   },
+   "E6 identity, no root key": {
+    "forgeable": false,
+    "witness": null,
+    "key": null
+   },
+   "outsider, neither": {
+    "forgeable": false,
+    "witness": null,
+    "key": null
+   },
+   "both secrets": {
+    "forgeable": true,
+    "witness": {},
+    "key": "b_pub + ik"
+   }
+  },
+  {
+   "design": "V = IK  (no blinding)",
+   "outsider_verifies": true,
+   "E3/E5 root key, no identity": {
+    "forgeable": false,
+    "witness": null,
+    "key": null
+   },
+   "E6 identity, no root key": {
+    "forgeable": true,
+    "witness": {},
+    "key": "ik"
+   },
+   "outsider, neither": {
+    "forgeable": false,
+    "witness": null,
+    "key": null
+   },
+   "both secrets": {
+    "forgeable": true,
+    "witness": {},
+    "key": "ik"
+   }
+  },
+  {
+   "design": "V = b*B  (no identity)",
+   "outsider_verifies": false,
+   "E3/E5 root key, no identity": {
+    "forgeable": true,
+    "witness": {},
+    "key": "b_pub"
+   },
+   "E6 identity, no root key": {
+    "forgeable": false,
+    "witness": null,
+    "key": null
+   },
+   "outsider, neither": {
+    "forgeable": false,
+    "witness": null,
+    "key": null
+   },
+   "both secrets": {
+    "forgeable": true,
+    "witness": {},
+    "key": "b_pub"
+   }
+  },
+  {
+   "design": "V = IK + B_peer + b*B",
+   "outsider_verifies": false,
+   "E3/E5 root key, no identity": {
+    "forgeable": true,
+    "witness": {
+     "Bpeer": "-1*ik"
+    },
+    "key": "b_pub"
+   },
+   "E6 identity, no root key": {
+    "forgeable": true,
+    "witness": {
+     "Bpeer": "-1*b_pub"
+    },
+    "key": "ik"
+   },
+   "outsider, neither": {
+    "forgeable": true,
+    "witness": {
+     "Bpeer": "-1*b_pub + -1*ik"
+    },
+    "key": "0"
+   },
+   "both secrets": {
+    "forgeable": true,
+    "witness": {
+     "Bpeer": "0"
+    },
+    "key": "b_pub + ik"
+   }
+  }
+ ],
+ "summary": [
+  {
+   "design": "V = IK + A_t + b*B  (superseded)",
+   "forge_root": true,
+   "forge_identity": true,
+   "forge_outsider": true,
+   "outsider_verifies": false,
+   "acceptable": false
+  },
+  {
+   "design": "V = IK + b*B  (shipped)",
+   "forge_root": false,
+   "forge_identity": false,
+   "forge_outsider": false,
+   "outsider_verifies": false,
+   "acceptable": true
+  },
+  {
+   "design": "V = IK  (no blinding)",
+   "forge_root": false,
+   "forge_identity": true,
+   "forge_outsider": false,
+   "outsider_verifies": true,
+   "acceptable": false
+  },
+  {
+   "design": "V = b*B  (no identity)",
+   "forge_root": true,
+   "forge_identity": false,
+   "forge_outsider": false,
+   "outsider_verifies": false,
+   "acceptable": false
+  },
+  {
+   "design": "V = IK + B_peer + b*B",
+   "forge_root": true,
+   "forge_identity": true,
+   "forge_outsider": true,
+   "outsider_verifies": false,
+   "acceptable": false
+  }
+ ]
+}

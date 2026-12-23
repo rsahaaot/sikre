@@ -1,0 +1,120 @@
+{
+ "DR.encrypt_us": [
+  8.7,
+  5.4,
+  9.6
+ ],
+ "DR.decrypt_us": [
+  8.6,
+  6.6,
+  10.8
+ ],
+ "DR.ratchet_us": [
+  172.3,
+  141.9,
+  184.0
+ ],
+ "DR.wire": 125,
+ "DR.wire_first": 125,
+ "SIKRE-S.encrypt_us": [
+  15.8,
+  10.7,
+  16.7
+ ],
+ "SIKRE-S.decrypt_us": [
+  15.7,
+  11.5,
+  18.6
+ ],
+ "SIKRE-S.ratchet_us": [
+  530.0,
+  324.3,
+  547.6
+ ],
+ "SIKRE-S.wire": 189,
+ "SIKRE-S.wire_first": 189,
+ "SIKRE-E.encrypt_us": [
+  16.0,
+  10.3,
+  17.3
+ ],
+ "SIKRE-E.decrypt_us": [
+  16.0,
+  10.2,
+  17.8
+ ],
+ "SIKRE-E.ratchet_us": [
+  531.4,
+  374.4,
+  571.2
+ ],
+ "SIKRE-E.wire": 125,
+ "SIKRE-E.wire_first": 189,
+ "SIKRE-D.encrypt_us": [
+  13.0,
+  10.1,
+  16.5
+ ],
+ "SIKRE-D.decrypt_us": [
+  13.7,
+  10.6,
+  17.7
+ ],
+ "SIKRE-D.ratchet_us": [
+  1043.6,
+  805.6,
+  1243.8
+ ],
+ "SIKRE-D.wire": 253,
+ "SIKRE-D.wire_first": 253,
+ "blind_sign_us": [
+  32.9,
+  29.5,
+  34.2
+ ],
+ "blind_verify_us": [
+  58.3,
+  56.3,
+  87.9
+ ],
+ "ring_sign_us": [
+  171.2,
+  166.6,
+  263.9
+ ],
+ "ring_verify_us": [
+  329.7,
+  277.3,
+  446.5
+ ],
+ "x25519_us": [
+  53.5,
+  47.6,
+  65.2
+ ],
+ "pq_sign_ms": [
+  41.4,
+  26.8,
+  45.8
+ ],
+ "pq_verify_ms": [
+  6.9,
+  5.9,
+  9.6
+ ],
+ "epoch_ratio_S": [
+  3.0,
+  2.0,
+  3.2
+ ],
+ "epoch_ratio_D": [
+  6.2,
+  4.9,
+  7.0
+ ],
+ "epoch_delta_S": [
+  356.7,
+  158.5,
+  364.4
+ ]
+}

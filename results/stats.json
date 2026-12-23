@@ -1,0 +1,462 @@
+{
+ "keys_per_stream": 4000,
+ "streams": {
+  "DR/uniform": {
+   "monobit": 0.5426978170130168,
+   "block-frequency": 0.17312032441930864,
+   "runs": 0.0044041789519454555,
+   "longest-run": 0.6221393126749212,
+   "cumulative-sums": 0.37335308263374634,
+   "byte-chi-square": 0.6526162526493299
+  },
+  "DR/all-zero": {
+   "monobit": 0.7458369956851976,
+   "block-frequency": 0.00793151634872921,
+   "runs": 0.7652881450390236,
+   "longest-run": 0.59921639177934,
+   "cumulative-sums": 0.8997589624058008,
+   "byte-chi-square": 0.8325195920289753
+  },
+  "DR/all-one": {
+   "monobit": 0.7744328480469203,
+   "block-frequency": 0.9149119185168133,
+   "runs": 0.9432127844338997,
+   "longest-run": 0.1892514837624137,
+   "cumulative-sums": 0.4706112084495229,
+   "byte-chi-square": 0.1787690035886841
+  },
+  "DR/alternating": {
+   "monobit": 0.3279113093971623,
+   "block-frequency": 0.8488069266448155,
+   "runs": 0.31869220507779217,
+   "longest-run": 0.28629219302319936,
+   "cumulative-sums": 0.17799331901775073,
+   "byte-chi-square": 0.16140320692996804
+  },
+  "DR/low-entropy": {
+   "monobit": 0.054472502247905896,
+   "block-frequency": 0.08963717054250345,
+   "runs": 0.5556770647299716,
+   "longest-run": 0.630609324013895,
+   "cumulative-sums": 0.10600054715376396,
+   "byte-chi-square": 0.751618381814354
+  },
+  "SIKRE/uniform": {
+   "monobit": 0.049924284039697536,
+   "block-frequency": 0.9648595382051324,
+   "runs": 0.6722147247804975,
+   "longest-run": 0.9874348394673608,
+   "cumulative-sums": 0.06227831616623411,
+   "byte-chi-square": 0.9775244845114086
+  },
+  "SIKRE/all-zero": {
+   "monobit": 0.5180912411867518,
+   "block-frequency": 0.1225053764186798,
+   "runs": 0.024527888222871976,
+   "longest-run": 0.9054534751897458,
+   "cumulative-sums": 0.7784176279007418,
+   "byte-chi-square": 0.18137367124236933
+  },
+  "SIKRE/all-one": {
+   "monobit": 0.723503903082088,
+   "block-frequency": 0.2527671168655856,
+   "runs": 0.8401364782616468,
+   "longest-run": 0.5655874629000361,
+   "cumulative-sums": 0.8660541766141978,
+   "byte-chi-square": 0.8720130231769505
+  },
+  "SIKRE/alternating": {
+   "monobit": 0.7911321403224867,
+   "block-frequency": 0.12778525779202562,
+   "runs": 0.679604244426465,
+   "longest-run": 0.7171591351649296,
+   "cumulative-sums": 0.7591697430555279,
+   "byte-chi-square": 0.8041199421022273
+  },
+  "SIKRE/low-entropy": {
+   "monobit": 0.7698961926029863,
+   "block-frequency": 0.789318599433881,
+   "runs": 0.08515114000143213,
+   "longest-run": 0.9882805199060825,
+   "cumulative-sums": 0.4058975612318682,
+   "byte-chi-square": 0.9635829481352419
+  }
+ },
+ "sac": {
+  "DR": {
+   "mean": 0.4999944051106771,
+   "max_abs_dev": 0.08666666666666667,
+   "std": 0.0205125648237408
+  },
+  "SIKRE": {
+   "mean": 0.5001136779785156,
+   "max_abs_dev": 0.08333333333333337,
+   "std": 0.020389324866238494
+  }
+ },
+ "holm": [
+  {
+   "stream": "DR/uniform",
+   "test": "monobit",
+   "p": 0.5426978170130168,
+   "p_holm": 1.0
+  },
+  {
+   "stream": "DR/uniform",
+   "test": "block-frequency",
+   "p": 0.17312032441930864,
+   "p_holm": 1.0
+  },
+  {
+   "stream": "DR/uniform",
+   "test": "runs",
+   "p": 0.0044041789519454555,
+   "p_holm": 0.2642507371167273
+  },
+  {
+   "stream": "DR/uniform",
+   "test": "longest-run",
+   "p": 0.6221393126749212,
+   "p_holm": 1.0
+  },
+  {
+   "stream": "DR/uniform",
+   "test": "cumulative-sums",
+   "p": 0.37335308263374634,
+   "p_holm": 1.0
+  },
+  {
+   "stream": "DR/uniform",
+   "test": "byte-chi-square",
+   "p": 0.6526162526493299,
+   "p_holm": 1.0
+  },
+  {
+   "stream": "DR/all-zero",
+   "test": "monobit",
+   "p": 0.7458369956851976,
+   "p_holm": 1.0
+  },
+  {
+   "stream": "DR/all-zero",
+   "test": "block-frequency",
+   "p": 0.00793151634872921,
+   "p_holm": 0.4679594645750234
+  },
+  {
+   "stream": "DR/all-zero",
+   "test": "runs",
+   "p": 0.7652881450390236,
+   "p_holm": 1.0
+  },
+  {
+   "stream": "DR/all-zero",
+   "test": "longest-run",
+   "p": 0.59921639177934,
+   "p_holm": 1.0
+  },
+  {
+   "stream": "DR/all-zero",
+   "test": "cumulative-sums",
+   "p": 0.8997589624058008,
+   "p_holm": 1.0
+  },
+  {
+   "stream": "DR/all-zero",
+   "test": "byte-chi-square",
+   "p": 0.8325195920289753,
+   "p_holm": 1.0
+  },
+  {
+   "stream": "DR/all-one",
+   "test": "monobit",
+   "p": 0.7744328480469203,
+   "p_holm": 1.0
+  },
+  {
+   "stream": "DR/all-one",
+   "test": "block-frequency",
+   "p": 0.9149119185168133,
+   "p_holm": 1.0
+  },
+  {
+   "stream": "DR/all-one",
+   "test": "runs",
+   "p": 0.9432127844338997,
+   "p_holm": 1.0
+  },
+  {
+   "stream": "DR/all-one",
+   "test": "longest-run",
+   "p": 0.1892514837624137,
+   "p_holm": 1.0
+  },
+  {
+   "stream": "DR/all-one",
+   "test": "cumulative-sums",
+   "p": 0.4706112084495229,
+   "p_holm": 1.0
+  },
+  {
+   "stream": "DR/all-one",
+   "test": "byte-chi-square",
+   "p": 0.1787690035886841,
+   "p_holm": 1.0
+  },
+  {
+   "stream": "DR/alternating",
+   "test": "monobit",
+   "p": 0.3279113093971623,
+   "p_holm": 1.0
+  },
+  {
+   "stream": "DR/alternating",
+   "test": "block-frequency",
+   "p": 0.8488069266448155,
+   "p_holm": 1.0
+  },
+  {
+   "stream": "DR/alternating",
+   "test": "runs",
+   "p": 0.31869220507779217,
+   "p_holm": 1.0
+  },
+  {
+   "stream": "DR/alternating",
+   "test": "longest-run",
+   "p": 0.28629219302319936,
+   "p_holm": 1.0
+  },
+  {
+   "stream": "DR/alternating",
+   "test": "cumulative-sums",
+   "p": 0.17799331901775073,
+   "p_holm": 1.0
+  },
+  {
+   "stream": "DR/alternating",
+   "test": "byte-chi-square",
+   "p": 0.16140320692996804,
+   "p_holm": 1.0
+  },
+  {
+   "stream": "DR/low-entropy",
+   "test": "monobit",
+   "p": 0.054472502247905896,
+   "p_holm": 1.0
+  },
+  {
+   "stream": "DR/low-entropy",
+   "test": "block-frequency",
+   "p": 0.08963717054250345,
+   "p_holm": 1.0
+  },
+  {
+   "stream": "DR/low-entropy",
+   "test": "runs",
+   "p": 0.5556770647299716,
+   "p_holm": 1.0
+  },
+  {
+   "stream": "DR/low-entropy",
+   "test": "longest-run",
+   "p": 0.630609324013895,
+   "p_holm": 1.0
+  },
+  {
+   "stream": "DR/low-entropy",
+   "test": "cumulative-sums",
+   "p": 0.10600054715376396,
+   "p_holm": 1.0
+  },
+  {
+   "stream": "DR/low-entropy",
+   "test": "byte-chi-square",
+   "p": 0.751618381814354,
+   "p_holm": 1.0
+  },
+  {
+   "stream": "SIKRE/uniform",
+   "test": "monobit",
+   "p": 0.049924284039697536,
+   "p_holm": 1.0
+  },
+  {
+   "stream": "SIKRE/uniform",
+   "test": "block-frequency",
+   "p": 0.9648595382051324,
+   "p_holm": 1.0
+  },
+  {
+   "stream": "SIKRE/uniform",
+   "test": "runs",
+   "p": 0.6722147247804975,
+   "p_holm": 1.0
+  },
+  {
+   "stream": "SIKRE/uniform",
+   "test": "longest-run",
+   "p": 0.9874348394673608,
+   "p_holm": 1.0
+  },
+  {
+   "stream": "SIKRE/uniform",
+   "test": "cumulative-sums",
+   "p": 0.06227831616623411,
+   "p_holm": 1.0
+  },
+  {
+   "stream": "SIKRE/uniform",
+   "test": "byte-chi-square",
+   "p": 0.9775244845114086,
+   "p_holm": 1.0
+  },
+  {
+   "stream": "SIKRE/all-zero",
+   "test": "monobit",
+   "p": 0.5180912411867518,
+   "p_holm": 1.0
+  },
+  {
+   "stream": "SIKRE/all-zero",
+   "test": "block-frequency",
+   "p": 0.1225053764186798,
+   "p_holm": 1.0
+  },
+  {
+   "stream": "SIKRE/all-zero",
+   "test": "runs",
+   "p": 0.024527888222871976,
+   "p_holm": 1.0
+  },
+  {
+   "stream": "SIKRE/all-zero",
+   "test": "longest-run",
+   "p": 0.9054534751897458,
+   "p_holm": 1.0
+  },
+  {
+   "stream": "SIKRE/all-zero",
+   "test": "cumulative-sums",
+   "p": 0.7784176279007418,
+   "p_holm": 1.0
+  },
+  {
+   "stream": "SIKRE/all-zero",
+   "test": "byte-chi-square",
+   "p": 0.18137367124236933,
+   "p_holm": 1.0
+  },
+  {
+   "stream": "SIKRE/all-one",
+   "test": "monobit",
+   "p": 0.723503903082088,
+   "p_holm": 1.0
+  },
+  {
+   "stream": "SIKRE/all-one",
+   "test": "block-frequency",
+   "p": 0.2527671168655856,
+   "p_holm": 1.0
+  },
+  {
+   "stream": "SIKRE/all-one",
+   "test": "runs",
+   "p": 0.8401364782616468,
+   "p_holm": 1.0
+  },
+  {
+   "stream": "SIKRE/all-one",
+   "test": "longest-run",
+   "p": 0.5655874629000361,
+   "p_holm": 1.0
+  },
+  {
+   "stream": "SIKRE/all-one",
+   "test": "cumulative-sums",
+   "p": 0.8660541766141978,
+   "p_holm": 1.0
+  },
+  {
+   "stream": "SIKRE/all-one",
+   "test": "byte-chi-square",
+   "p": 0.8720130231769505,
+   "p_holm": 1.0
+  },
+  {
+   "stream": "SIKRE/alternating",
+   "test": "monobit",
+   "p": 0.7911321403224867,
+   "p_holm": 1.0
+  },
+  {
+   "stream": "SIKRE/alternating",
+   "test": "block-frequency",
+   "p": 0.12778525779202562,
+   "p_holm": 1.0
+  },
+  {
+   "stream": "SIKRE/alternating",
+   "test": "runs",
+   "p": 0.679604244426465,
+   "p_holm": 1.0
+  },
+  {
+   "stream": "SIKRE/alternating",
+   "test": "longest-run",
+   "p": 0.7171591351649296,
+   "p_holm": 1.0
+  },
+  {
+   "stream": "SIKRE/alternating",
+   "test": "cumulative-sums",
+   "p": 0.7591697430555279,
+   "p_holm": 1.0
+  },
+  {
+   "stream": "SIKRE/alternating",
+   "test": "byte-chi-square",
+   "p": 0.8041199421022273,
+   "p_holm": 1.0
+  },
+  {
+   "stream": "SIKRE/low-entropy",
+   "test": "monobit",
+   "p": 0.7698961926029863,
+   "p_holm": 1.0
+  },
+  {
+   "stream": "SIKRE/low-entropy",
+   "test": "block-frequency",
+   "p": 0.789318599433881,
+   "p_holm": 1.0
+  },
+  {
+   "stream": "SIKRE/low-entropy",
+   "test": "runs",
+   "p": 0.08515114000143213,
+   "p_holm": 1.0
+  },
+  {
+   "stream": "SIKRE/low-entropy",
+   "test": "longest-run",
+   "p": 0.9882805199060825,
+   "p_holm": 1.0
+  },
+  {
+   "stream": "SIKRE/low-entropy",
+   "test": "cumulative-sums",
+   "p": 0.4058975612318682,
+   "p_holm": 1.0
+  },
+  {
+   "stream": "SIKRE/low-entropy",
+   "test": "byte-chi-square",
+   "p": 0.9635829481352419,
+   "p_holm": 1.0
+  }
+ ],
+ "min_p": 0.0044041789519454555,
+ "min_p_holm": 0.2642507371167273,
+ "rejected_at_0.01_holm": 0
+}

@@ -1,0 +1,9 @@
+pynacl>=1.5
+cryptography>=42
+numpy>=1.26
+scipy>=1.11
+pandas>=2.0
+pyarrow>=14
+matplotlib>=3.8
+requests>=2.31
+dilithium-py>=1.0

@@ -1,0 +1,1523 @@
+\documentclass[journal]{IEEEtran}
+
+\usepackage{graphicx}
+\usepackage{amsmath,amssymb}
+\usepackage{amsthm}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{url}
+\usepackage[hidelinks]{hyperref}
+\usepackage{balance}
+
+\setlength{\textfloatsep}{8pt plus 2pt minus 2pt}
+\setlength{\floatsep}{8pt plus 2pt minus 2pt}
+\setlength{\intextsep}{8pt plus 2pt minus 2pt}
+\setlength{\abovedisplayskip}{4pt plus 2pt minus 2pt}
+\setlength{\belowdisplayskip}{4pt plus 2pt minus 2pt}
+\setlength{\abovedisplayshortskip}{3pt}
+\setlength{\belowdisplayshortskip}{3pt}
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{definition}[theorem]{Definition}
+
+\newcommand{\RK}{\mathit{RK}}
+\newcommand{\CK}{\mathit{CK}}
+\newcommand{\MK}{\mathit{MK}}
+\renewcommand{\TH}{\mathit{TH}}
+\newcommand{\IK}{\mathit{IK}}
+\newcommand{\Adv}{\mathsf{Adv}}
+\newcommand{\Sig}{\mathsf{Sig}}
+\newcommand{\kdf}{\mathsf{HKDF}}
+
+\begin{document}
+
+\title{SIKRE: Signed Identity-Keyed Ratchet Epochs\\ for Secure Messaging Applications}
+
+\author{\IEEEauthorblockN{Author Names}%
+\thanks{Manuscript prepared December 2026. The reference implementation, the
+adversaries, and every experiment script are available at
+\url{https://github.com/rsahaaot/sikre}.}}
+
+\maketitle
+
+\begin{abstract}
+The Double Ratchet protects billions of messages in Signal and WhatsApp. It
+evolves keys, so a leaked state expires after a round trip. Message
+authentication does not follow this pattern: a
+message carries a symmetric tag whose key the chain key derives. Two problems
+follow. A leaked chain key lets an attacker read and forge every later message
+of that chain. A corrupted receiver state lets an attacker inject messages the
+receiver accepts as the sender's, since that state holds all a valid frame needs. Per-epoch signatures solve both, but known constructions send a fresh
+verification key each epoch that anyone can verify with, costing bandwidth
+and deniability. To address these problems, we introduce SIKRE. The
+sender signs each epoch header under $s_t = ik + b_t$, for identity secret
+$ik$ and a blinding scalar $b_t$ from the shared root key. The receiver rebuilds the verification key as $\IK + b_t B$ from material it
+holds, so no key bytes are sent and an outsider cannot form it. SIKRE also binds
+message keys to the epoch Diffie--Hellman secret and chains the root update to
+the epoch headers. Adversary success falls from 1.00 to 0.00 in three of six
+exposure classes, at 64 bytes per epoch.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Secure messaging, double ratchet, key blinding, post-compromise security,
+key-compromise impersonation, deniability, Signal protocol.
+\end{IEEEkeywords}
+
+\IEEEpeerreviewmaketitle
+
+\section{Introduction}
+
+End-to-end encrypted messaging rests on a small number of protocols, and the
+Double Ratchet~\cite{dr-spec} is the main one. Two parties derive a root key
+from an initial handshake and then run two interleaved key schedules. A
+Diffie--Hellman ratchet refreshes the root key once per epoch: a party
+publishes a fresh public share with its first message after receiving, and the
+shared secret formed from that share and its peer's share drives a root
+update. A symmetric ratchet advances inside the epoch, so a chain key produces
+one message key per message and then replaces itself. Keys are deleted after
+use. The construction therefore tolerates an adversary that reads a device at
+a single moment: forward secrecy puts earlier messages out of reach, and
+post-compromise security restores confidentiality once both parties have
+spoken again. It also tolerates an unreliable network, since a receiver
+retains skipped message keys and decrypts on arrival rather than in order.
+
+Formal work confirms the design at several levels of detail. Alwen, Coretti
+and Dodis give a modular decomposition with separate notions for the
+continuous key agreement and the message layer~\cite{acd2019}. Cohn-Gordon et
+al.\ treat the Signal handshake and the ratchet together under a multi-stage
+key exchange model~\cite{cohngordon2020}. An automated analysis in 2026 covers
+the deployed feature set, including out-of-order delivery and the skipped-key
+store~\cite{cheval2026}.
+
+The same analyses mark the limits of the guarantees. A system that must
+tolerate state loss cannot give end users full post-compromise
+security~\cite{naska2025impossibility}. Healing does not carry across sessions
+or across the services layered on the protocol~\cite{cremers2026paas}. Three
+forward-secrecy attacks appear in the deployed
+protocol~\cite{cheval2026}. These results do not describe a broken protocol.
+They establish that its guarantees are conditional on the identity of the
+leaked secret and on its position in the session. Authentication is the layer
+most sensitive to that condition, and it is the subject of this paper.
+
+\subsection{Motivation}
+\label{sec:motiv}
+
+The Double Ratchet heals confidentiality after a state compromise: once a
+party ratchets with fresh randomness, a leaked state stops opening messages.
+Message authentication does not work the same way. A message is authenticated
+by an AEAD tag under a key derived from the chain key, so the authentication
+secret is symmetric and both parties hold it. Any party able to read a chain
+key is therefore able to write under it, and the ratchet does not separate the
+two capabilities.
+
+Two problems follow, and the published literature reports both. A leaked chain
+key lets an attacker read and forge every later message of that chain. A
+corrupted receiver state lets an attacker inject messages that the receiver
+accepts as coming from the sender, because the receiver's own state contains
+everything needed to build an acceptable frame~\cite{alwen2025policy}. The
+second problem is the sharper one, since the receiver's state is the part of a
+session most often exposed by a backup, a cloned device, or a memory dump.
+
+Per-epoch signatures remove both problems in
+principle~\cite{dowling2020necessity,marshal2022}, and they remain
+undeployed for practical reasons. Existing constructions distribute a fresh
+verification key in every epoch, at 32 bytes for an elliptic-curve scheme and
+1312 bytes for a lattice scheme~\cite{fips204}, and they make each epoch
+verifiable by any holder of that key, which removes the deniability these
+applications are built to provide~\cite{katsumata2025deniability}. SIKRE
+removes both costs. The receiver derives the verification key from material it
+already holds instead of receiving it, and that key is the sender's long-term
+identity key blinded by a scalar taken from the shared root state, so forging
+an epoch requires two independent secrets and an outsider is unable to build
+the key at all.
+
+Concretely, the sender signs the epoch header under a scalar formed from the
+identity secret $ik$ and a blinding scalar $b_t$ derived from the shared root
+key, and the matching verification key is $\IK + b_t B$. Nothing is added to
+the wire except the signature itself, and the ratchet keys stay ordinary
+X25519 pairs. Key blinding is a studied primitive with a specification and a
+security analysis~\cite{keyblinding-draft,eaton2023blinding}; SIKRE places it
+inside the ratchet, with the shared root state supplying the blind, and that
+placement is the reason the verification key becomes derivable rather than
+transmitted. Section~\ref{sec:bireki} describes BIREKI, the instrument used to
+establish the Double Ratchet exposures quantitatively and to measure the same
+quantities for SIKRE.
+
+\subsection{Contributions}
+
+\noindent\textbf{Two-secret epoch authority.}
+Forging an epoch requires the sender's identity secret and the current root
+key together, against only the root key in the Double Ratchet, so that a
+receiver's own state impersonates its peer. Theorem~\ref{thm:unforge} proves
+the property by reduction to discrete log (Section~\ref{sec:m1}).
+
+\noindent\textbf{Derived verification keys.}
+The verification key is computed by the receiver from values it already holds,
+not transmitted. Earlier ratcheted-authentication designs distribute a fresh
+public key each epoch; SIKRE sends a 64-byte signature and no key material
+(Section~\ref{sec:compare}).
+
+\noindent\textbf{Chain-key confinement.}
+Message keys are extracted under the epoch Diffie--Hellman secret, so a chain
+key no longer determines message keys. In the Double Ratchet a chain key
+yields both reading and forging for the rest of the chain
+(Section~\ref{sec:m2}, Theorem~\ref{thm:confine}).
+
+\noindent\textbf{Transcript-bound root.}
+The root update absorbs a hash chain over the epoch headers, so the key
+schedule and the observed epoch history cannot diverge without the session
+failing at the next epoch (Section~\ref{sec:m3},
+Theorem~\ref{thm:transcript}).
+
+\noindent\textbf{Deniable variant.}
+A two-member ring attestation at epoch granularity restores the receiver-side
+deniability that a signature removes. The trade-off against impersonation
+resistance is measured rather than argued (Section~\ref{sec:dvs}).
+
+\noindent\textbf{Key-shape decision procedure.}
+An algorithm decides, in the generic group model, if a candidate epoch
+key admits forgery or outsider verification. It rejects four of the five
+candidate key shapes we consider, including one that looks natural and is
+forgeable (Section~\ref{sec:algcheck}).
+
+\noindent\textbf{Executable adversaries.}
+BIREKI is an analysis harness of exposure games that run as code against a
+live honest receiver, together with a biased-input statistical test suite, so
+every security figure reported here is program output
+(Sections~\ref{sec:bireki} and~\ref{sec:impl}).
+
+\subsection{Paper organization}
+
+Section~\ref{sec:bg} gives the background and the threat model, including the
+six exposure classes used throughout. Section~\ref{sec:related} places the
+work against the literature. Section~\ref{sec:bireki} describes BIREKI, the
+analysis harness. Section~\ref{sec:sikre} gives the construction and its three
+mechanisms, and states the conditions selecting each variant.
+Section~\ref{sec:sec} analyzes the construction and proves its properties.
+Section~\ref{sec:impl} covers the implementation and the experimental setup,
+and Section~\ref{sec:res} reports the results.
+Section~\ref{sec:disc} discusses deployment and the directions this work
+opens. Section~\ref{sec:concl} concludes.
+
+\section{Background and threat model}
+\label{sec:bg}
+
+This section fixes notation, states the secrets an adversary is assumed to obtain, and
+names the gap that the rest of the paper addresses. Readers familiar with the
+Double Ratchet can skip to Section~\ref{sec:gap}.
+
+\subsection{The Double Ratchet}
+
+An epoch begins once a party sends after receiving: the sender draws a fresh
+ratchet pair $(a_t, A_t)$, computes $dh_t$ against the peer's current share,
+and advances the root chain:
+\begin{equation}
+\label{eq:dr-root}
+(\RK_t, \CK_{t,0}) \leftarrow \kdf\big(\mathit{salt}{=}\RK_{t-1},\;
+\mathit{ikm}{=}dh_t\big),
+\end{equation}
+for $dh_t = \mathrm{DH}(a_t, B_{t-1})$. Inside the epoch, a symmetric chain
+produces one key per message:
+\begin{equation}
+\label{eq:dr-chain}
+\begin{split}
+\CK_{t,i+1} &\leftarrow \mathrm{HMAC}(\CK_{t,i}, \texttt{0x02}), \\
+\MK_{t,i} &\leftarrow \mathrm{HMAC}(\CK_{t,i}, \texttt{0x01}).
+\end{split}
+\end{equation}
+The message key feeds an AEAD, with the header as associated data.
+
+\subsection{Exposure classes}
+\label{sec:exposure}
+
+Compromise is not all-or-nothing in practice, and a model that treats it that
+way cannot distinguish designs. The secrets of a messaging session differ in
+in their location, their lifetime, and the ease with which they leave the device, so
+we split the state into six classes, each treated as a separate adversary:
+E1, one message key as the AEAD uses it; E2, the sending chain key of the
+current epoch; E3, the root key held by the target; E4, the sender's ratchet
+private key $a_t$; E5, the receiver's whole session state with the identity
+key excluded; and E6, the sender's identity secret with the state excluded.
+
+The split follows deployment. Message and chain keys sit in application
+memory, and since out-of-order delivery has to work a client retains skipped
+message keys for as long as it will wait for a late message, days in Signal,
+and those keys reach any backup of application state. Root keys live in the
+session state. The identity key is the only secret a platform holds outside
+the application: a secure element signs with it and refuses to export it, so
+an attacker who dumps process memory, lifts a backup, or restores a cloned
+device obtains everything except that key. SIKRE converts that asymmetry into a security property; absent such a
+separation exists, E5 and E6 collapse into one class and the advantage narrows
+to M2. E4 makes a negative result explicit: the ratchet private key alone
+yields no chain key in either protocol.
+
+
+Three goals matter. READ means recovering the plaintext of a later message.
+INJECT means getting the honest receiver to accept a forged message inside the
+current epoch. HIJACK means getting the honest receiver to accept a forged new
+epoch, which is impersonation of the sender for everything that follows.
+
+We assume the adversary controls the network. After a compromise it is passive
+unless stated, which is the standard condition for discussing healing: an
+adversary that keeps suppressing honest messages holds the session open in any
+protocol~\cite{cohngordon2020}.
+
+\subsection{The gap}
+\label{sec:gap}
+
+In the Double Ratchet every goal above reduces to holding the right symmetric
+secret: E2 yields READ and INJECT through
+Equation~\ref{eq:dr-chain}, and E3 and E5 yield HIJACK, since the root key is
+the only private input to epoch acceptance and the receiver's state supplies
+it~\cite{alwen2025policy}. Section~\ref{sec:bireki} measures each of these as
+an executed advantage, and Section~\ref{sec:sikre} removes them subject to the
+two objections of Section~\ref{sec:motiv}, bandwidth and
+deniability.
+
+
+\section{Related work}
+\label{sec:related}
+
+Four lines of work bear on SIKRE, and Table~\ref{tab:compare} summarizes the
+comparison once the construction is in place.
+
+\emph{Analyses.} The decomposition of Alwen, Coretti and Dodis into continuous
+key agreement and forward-secure authenticated encryption is the one we follow
+in naming exposures~\cite{cohngordon2020,acd2019}, and the automated analysis
+of Cheval et al.\ fixes the deployed feature set~\cite{cheval2026}. The same
+literature fixes the limits of the guarantees~\cite{naska2025impossibility,%
+cremers2026paas}. SIKRE touches neither limit and narrows a different one.
+
+\emph{Ratcheted authentication.} Dowling and Hale argue that authentication
+keys must evolve with the epochs and model this under device
+compromise~\cite{dowling2020necessity}; MARSHAL adds signatures and extra
+ratchets to cut healing to about one chain~\cite{marshal2022}; eSM proves a
+broader notion covering fine-grained state compromise, temporal privacy, and
+immediate decryption~\cite{esm2024}; and a parallel line detects active attacks rather
+than preventing them~\cite{clone2025mitm}. SIKRE accepts the premise and
+differs in one mechanism: those designs distribute the public half of a fresh
+authentication key each epoch, at a cost in bytes and in deniability, and
+SIKRE derives the verification key from a blind taken from the shared root.
+The additive structure of Equation~\ref{eq:sk} also splits epoch authority
+across two secrets.
+
+\emph{Deniability.} Katsumata et al.\ analyzed the handshake protocols and
+built post-quantum alternatives from deniable ring
+signatures for the handshake~\cite{katsumata2025deniability}. SIKRE adds
+authentication to the ratchet, the stage at which a careless design destroys
+deniability, so we treat deniability as a constraint on the construction, and
+SIKRE-D borrows the ring idea at epoch granularity.
+
+\emph{Post-quantum and key blinding.} The Triple Ratchet reduces the bandwidth
+of post-quantum healing with erasure codes and a tailored key encapsulation
+mechanism~\cite{dodis2025triple,auerbach2025compare}. That effort acts on the
+key agreement and ours on epoch authentication, so they compose in principle;
+the lattice signature cost in Table~\ref{tab:cost} is the reason we claim no
+hybrid here. Signing with a blinded key is specified, analyzed, and deployed
+in Tor onion services~\cite{keyblinding-draft,eaton2023blinding}. Our
+contribution is not the primitive but the source of the blind: a key schedule
+both parties already share, which turns a privacy mechanism into a two-party
+authentication mechanism needing no key distribution.
+
+\section{BIREKI: exposure and biased-input analysis}
+\label{sec:bireki}
+
+BIREKI is the instrument this paper uses to locate the Double Ratchet
+exposures and to measure the same quantities for SIKRE, and it serves two
+roles in sequence. Applied to the Double Ratchet it converts the qualitative
+gap of Section~\ref{sec:gap} into an executed advantage per exposure class,
+and the classes it marks are the ones the mechanisms of
+Section~\ref{sec:sikre} address. Applied to SIKRE it re-runs the identical
+adversaries, so the before-and-after figures in Section~\ref{sec:res} come
+from one harness rather than from two separate arguments.
+
+We do not analyze the key schedule by differential cryptanalysis: a schedule
+built from HMAC-SHA-256 admits no useful derivative, and a propagation
+probability obtained that way is not reproducible. BIREKI replaces that
+approach with three measurements. The first runs adversaries as code against a
+single compromise, the second extends the adversary across a conversation and
+measures the distance to healing, and the third tests derived key material
+under structured inputs and bounds the conclusions the first two reach.
+
+\subsection{Exposure games}
+\label{sec:games}
+
+A game fixes a protocol, an exposure class, and a goal.
+\begin{definition}[Exposure game]
+\label{def:game}
+Let $\Pi$ be a protocol, $E$ one of the classes E1--E6 of
+Section~\ref{sec:exposure}, and $G \in \{\textnormal{\textsc{read}}, \textnormal{\textsc{inject}},
+\textnormal{\textsc{hijack}}\}$. The challenger runs an honest session between $A$ and $B$
+for $\tau$ turns, producing states $\mathsf{st}_A, \mathsf{st}_B$ and a public
+transcript $T$. The adversary $\mathcal{M}$ receives $T$ and the projection
+$\mathsf{st}_B|_E$, the secrets of class $E$ and nothing else, and outputs a
+frame $f$ together with a plaintext guess $m^{*}$. The challenger delivers $f$
+to a fresh copy of the honest receiver at state $\mathsf{st}_A$. The game
+returns $1$ if that receiver accepts $f$ and, for \textnormal{\textsc{read}}, if $m^{*}$
+equals the challenge plaintext; for \textnormal{\textsc{hijack}} the frame must additionally
+open a new epoch. We write $\Adv^{G}_{\Pi,E} = \Pr[\,\text{game returns }1\,]$,
+estimated over $n = 200$ independent trials.
+\end{definition}
+
+Two properties of Definition~\ref{def:game} matter for the claims that follow.
+A trial is scored by the honest receiver, so no step is scored from an
+argument: the receiver either returns a plaintext or raises, and the harness
+records that outcome. The projection $\mathsf{st}_B|_E$ is exact, so an
+adversary cannot borrow a secret from an adjacent class, and a zero advantage
+is attributable to the class rather than to a weak adversary. Each adversary
+uses the strongest strategy its class allows: given a chain key it iterates
+the chain and tries each derived message key against the challenge ciphertext;
+given a root key it performs a ratchet step of its own and opens a fresh
+epoch; given a receiver state it runs the receiver's own code in the sending
+direction. A claim of infeasibility is cheap to state and hard to verify, and
+a program that attempts the attack two hundred times without success is
+reproducible by a reader.
+
+Applied to the Double Ratchet, the games return $\Adv = 1.00$ in three
+classes. E2 yields \textnormal{\textsc{read}} and
+\textnormal{\textsc{inject}}, because Equation~\ref{eq:dr-chain} makes every
+later message key a deterministic function of the chain key alone. E3 yields
+\textnormal{\textsc{hijack}}, because the root key is the only private input to
+the acceptance test for a new epoch, and E5 yields the same, because the
+receiver state contains the symmetric material the sender would have used.
+These are measurements of the deployed construction, and they fix the three
+targets the next section builds against.
+
+\subsection{Healing on traces}
+\label{sec:heal-method}
+
+An exposure game captures a single moment. The operational question is the
+duration of the advantage, so the second harness replays conversations from an
+open corpus and compromises a party partway through.
+
+Modelling the adversary as a static snapshot of secrets understates it. An
+attacker that has read a device keeps running the protocol: it holds a clone
+of the session, observes the network, and processes the same traffic its
+victim processes, so the clone stays synchronized for as long as the values it
+needs remain public. At the compromise index $i$ the harness deep-copies the
+session, strips the components the exposure class excludes, and thereafter
+feeds the clone every message the compromised party receives, attempting an
+injection at each later index against a fresh copy of the receiver.
+
+Healing then has an operational definition. The clone falls out of step at the
+first index at which the honest party ratchets with randomness the adversary
+never saw and that randomness enters a secret the clone needs. For each trial
+we record the indicator of any success, the count of successes, and the index
+of the last success, and the healing distance is that last index minus $i$.
+The last success rather than the first failure is the correct statistic,
+because success is not monotone in the index: an adversary holding a stale
+state fails on a message opening a new epoch and succeeds on a later one
+delivered out of order under a chain it still holds.
+
+\subsection{Biased-input test suite}
+\label{sec:stats-method}
+
+The third part bounds the conclusions available from the key schedule itself.
+Suppose the inputs to key derivation are structured rather than uniform: a
+trace of that structure in the derived keys would make the exposures of
+Section~\ref{sec:games} reachable by statistical means, and a statistical
+defence meaningful. Structured inputs occur in practice, since a weak random
+source, a restored backup that replays state, and a partial key exposure each
+leave the schedule running on less entropy than the design assumes. We draw
+seeds from five families: uniform as a control, all-zero and all-one as the
+extremes of Hamming weight, alternating bits as a structured input of balanced
+weight, and a low-entropy family holding one random byte in 32. For each
+family and each protocol we derive 4000 keys, so 1.024 Mbit per stream, and
+run six tests from the NIST SP 800-22 suite~\cite{nistsp80022}: monobit,
+block frequency, runs, longest run of ones, cumulative sums, and a byte-level
+chi-square. We separately measure the strict avalanche criterion by flipping
+each of 128 input bits across 600 samples and recording the frequency with
+which each of 256 output bits changes.
+
+Sixty tests invite false positives, so we report every $p$-value and apply a
+Holm correction across the family, which is the step that lets the suite
+report a negative result with meaning. Section~\ref{sec:res-stats} reports no
+separation between the two protocols under any family, and the consequence is
+methodological: the Double Ratchet exposures are not artifacts of a biased key
+schedule, and no amount of mixing in the schedule removes them. They follow
+from the structure of the authentication secret, so a structural change is
+required, and the next section makes one.
+
+\subsection{From measured exposures to mechanisms}
+\label{sec:bridge}
+
+The three Double Ratchet results map one-to-one onto the mechanisms of
+Section~\ref{sec:sikre}, and each mechanism is defined by the exposure it
+removes. The E2 result follows from $\MK$ being a function of $\CK$ alone, so
+M2 extracts message keys with the epoch Diffie--Hellman secret $dh_t$ as the
+HKDF salt and a chain key stops determining the message keys of its own chain.
+The E5 result follows from the authentication secret being symmetric, so M1
+replaces the epoch authenticator with a signature under $s_t = ik + b_t$, and
+the receiver never holds $ik$. The E3 result follows from the root key being
+the only private input to epoch acceptance, so M1 makes $ik$ a second and
+independent input and M3 chains the root update to the epoch headers, leaving
+a divergent epoch history unable to reconverge. Theorems~\ref{thm:unforge},
+\ref{thm:confine} and~\ref{thm:transcript} prove the corresponding statements,
+and Table~\ref{tab:games} reports the advantages the same harness measures
+once the three mechanisms are in place.
+
+\section{The SIKRE construction}
+\label{sec:sikre}
+
+SIKRE changes three points in the key schedule and leaves the rest of the
+Double Ratchet alone: the message flow, the handling of skipped keys, and the
+out-of-order behavior are unchanged. Fig.~\ref{fig:construction} shows one
+epoch, with the new elements shaded.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.88\textwidth]{fig_construction.pdf}
+\caption{One SIKRE epoch. Shaded blocks are new. M1 derives a blinding scalar
+from the root key and signs the epoch header with it. M2 mixes the epoch
+Diffie--Hellman secret into every message key. M3 chains the root update to the
+epoch headers. The wire carries one signature and no extra key material. The
+ratchet share $A_t$ is signed as part of $h_t$ and is never folded into $V_t$;
+Section~\ref{sec:rationale} gives the reason.}
+\label{fig:construction}
+\end{figure*}
+
+
+\subsection{M1: blinded epoch attestation}
+\label{sec:m1}
+
+M1 is the lower shaded block of Fig.~\ref{fig:construction}. Let $H_b$ be
+SHA-512 reduced modulo $L$. Before the sender advances the root chain, it
+derives a blinding scalar from the root key it shares with the peer:
+\begin{equation}
+\label{eq:blind}
+b_t = H_b\big(\texttt{"SIKRE-blind-v1"} \,\|\, \RK_{t-1} \,\|\, t \big).
+\end{equation}
+The ratchet keys are untouched. They stay X25519 pairs $(a_t, A_t)$ used only
+for Diffie--Hellman, as in the Double Ratchet, because nothing in the
+attestation needs them to sign. Only the long-term identity key is an
+Edwards key. The epoch signing scalar and verification key are
+\begin{equation}
+\label{eq:sk}
+s_t = ik + b_t \bmod L,
+\end{equation}
+\begin{equation}
+\label{eq:vk}
+V_t = \IK + b_t \cdot B .
+\end{equation}
+Equation~\ref{eq:vk} is the public image of Equation~\ref{eq:sk}, since
+$V_t = (ik + b_t)\cdot B = s_t \cdot B$. The receiver holds $\IK$ from the
+handshake and recomputes $b_t$ from its own copy of $\RK_{t-1}$, so it can
+form $V_t$. A third party holds neither $\RK_{t-1}$ nor any way to derive
+$b_t$, so it cannot.
+
+The sender signs the epoch header with a Schnorr signature under $s_t$:
+\begin{align}
+\label{eq:sign}
+r &= H_b(\mathit{nk}_t \,\|\, h_t), \qquad R = r\cdot B, \nonumber\\
+k &= H_b(R \,\|\, V_t \,\|\, h_t), \\
+S &= r + k\, s_t \bmod L, \qquad \sigma_t = (R, S). \nonumber
+\end{align}
+The nonce prefix $\mathit{nk}_t = \mathrm{SHA\mbox{-}256}(ik \,\|\, \RK_{t-1})$
+keeps the deterministic nonce unpredictable to anyone holding only one of the
+two secrets. Verification is the standard check
+\begin{equation}
+\label{eq:verify}
+S \cdot B \stackrel{?}{=} R + k \cdot V_t ,
+\end{equation}
+so an unmodified Ed25519 verifier accepts $\sigma_t$ against $V_t$. Only the
+construction of $V_t$ is particular to SIKRE.
+
+Three properties follow from Equation~\ref{eq:sk}, made precise in
+Section~\ref{sec:sec}. Forgery needs $ik$ and $b_t$ together, so neither a
+session-state dump nor a stolen identity key suffices alone; the wire carries
+64 bytes and no key; and verification is closed to outsiders.
+
+\subsection{The key carries no chosen group element}
+\label{sec:rationale}
+
+The ratchet share $A_t$ is authenticated because it sits inside the signed
+header $h_t$, not because it enters $V_t$. That distinction carries the
+security of the attestation, and a natural-looking alternative is unsound.
+Suppose the verification key were $V_t = \IK + A_t + b_t\cdot B$, binding the
+epoch to the ratchet secret as well as to the identity. The sender chooses
+$A_t$ and publishes it as a group element, so an adversary holding only the
+root key picks any scalar $z$ and publishes
+\begin{equation}
+\label{eq:attack}
+A_t^{*} = z\cdot B - \IK - b_t\cdot B,
+\end{equation}
+which makes $V_t = \IK + A_t^{*} + b_t\cdot B = z\cdot B$. The adversary knows
+$z$ and signs the epoch header without holding $ik$, so the identity key is
+cancelled out of its own verification key. The repository carries the forgery
+as a regression test. That variant still rejects the forged epoch at the
+protocol level, since acceptance also needs a message that decrypts and the
+message key depends on $dh_t = \mathrm{DH}(\alpha_t^{*}, B_{t-1})$ with
+$\alpha_t^{*} = z - ik - b_t$, beyond the adversary's reach; the security then
+rests on the Diffie--Hellman step while the attestation is credited with
+supplying it. Equation~\ref{eq:vk} removes the chosen element, and
+Theorem~\ref{thm:unforge} reduces to a standard problem with no appeal to the
+key schedule. The general rule applies to other designs: a verification key
+may be built from values the verifier derives, never from a group element the
+prover supplies.
+
+\subsection{M2: epoch-secret binding of message keys}
+\label{sec:m2}
+
+M2 is the right-hand shaded block of Fig.~\ref{fig:construction}. The chain of
+Equation~\ref{eq:dr-chain} is unchanged, but its output is treated as a seed
+rather than a key, and the message key and nonce come from
+\begin{equation}
+\label{eq:mk}
+(\MK_{t,i} \,\|\, N_{t,i}) = \kdf\big(\mathit{salt}{=}dh_t,\;
+\mathit{ikm}{=}\mathit{seed}_{t,i},\; \mathit{info}\big),
+\end{equation}
+with $\mathit{seed}_{t,i} = \mathrm{HMAC}(\CK_{t,i}, \texttt{0x01})$.
+
+The placement of $dh_t$ determines the security property. HKDF splits into
+extraction and expansion, and extraction is $\mathrm{HMAC}$ keyed by the
+salt~\cite{rfc5869}, so putting $dh_t$ there makes it the \emph{key} of the
+extraction step and the chain-derived seed the message. An adversary holding
+$\CK_{t,i}$ computes every $\mathit{seed}_{t,j}$ for $j \ge i$ by iterating
+Equation~\ref{eq:dr-chain}, but a seed is input to a keyed function whose key
+it lacks, so it learns nothing about $\MK_{t,j}$. Concatenating $dh_t$ into
+the input keying material under a fixed salt would instead leave that
+adversary holding part of the input and none of the key, a weaker assumption;
+keying by $dh_t$ is the step that lets Theorem~\ref{thm:confine} reduce to
+snPRF-ODH. Three consequences follow.
+
+\emph{Exposure is confined to one epoch.} The epoch secret changes at every
+ratchet step, so a chain key leaked in epoch $t$ gives nothing in epoch
+$t\pm1$ even to an adversary that later obtains further chain keys, each
+epoch's keys sitting under a different extraction key.
+
+\emph{Immediate decryption survives.} The skipped-key table holds finished
+$(\MK, N)$ pairs, computed at gap detection while $dh_t$ is still in state, so
+a message arriving after its epoch closed still decrypts and the bound of 256
+skipped keys is unchanged. The difference is a security improvement, since the
+table no longer holds a chain key and an attacker stealing it gets those
+messages and no way to derive others.
+
+\emph{The cost is one extract-and-expand per message.} Equation~\ref{eq:mk}
+yields 44 bytes, so extraction runs one HMAC block and expansion two:
+Table~\ref{tab:cost} measures about $7\,\mu$s per message per side against
+$53\,\mu$s for one X25519 operation.
+
+\subsection{M3: transcript-chained root}
+\label{sec:m3}
+
+M3 is the upper shaded block of Fig.~\ref{fig:construction}. Each party keeps
+a hash chain over the epoch headers it has seen, in the order it saw them:
+\begin{equation}
+\label{eq:th}
+\TH_t = \mathrm{SHA\mbox{-}256}\big(\TH_{t-1} \,\|\, A_t \,\|\, t \,\|\, PN_t\big).
+\end{equation}
+The root update then absorbs it:
+\begin{equation}
+\label{eq:root}
+\begin{split}
+(\RK_t, \CK_{t,0}) = \kdf\big(&\mathit{salt}{=}\RK_{t-1},\\
+&\mathit{ikm}{=}dh_t \,\|\, \TH_t,\; \mathit{info}\big).
+\end{split}
+\end{equation}
+Equation~\ref{eq:th} covers these fields and no others. A transcript hash over
+message bodies would be stronger and also unusable: the Double Ratchet
+tolerates loss and reordering inside an epoch by design, so honest parties
+routinely see different ciphertext sets and would diverge on every dropped
+packet. The chain therefore covers only values the parties must already agree
+on before the epoch advances: the ratchet share $A_t$, the epoch index, and
+the previous chain length $PN_t$. The last of these is the count of messages
+sent in the preceding epoch and sizes the receiver's skipped-key window, so
+binding it prevents an attacker from inflating or shrinking that window and
+making the receiver derive keys it should not hold or skip messages it should
+have waited for. The epoch index $t$ prevents an old header from being
+replayed into a later position in the chain.
+
+Two parties agree on $\TH_t$ exactly if they have seen the same epoch
+headers in the same order, which is the content of
+Theorem~\ref{thm:transcript}. Disagreement does not stay silent, because
+$\TH_t$ enters the root update of Equation~\ref{eq:root} as input keying
+material: the roots diverge, and by the same theorem the next epoch fails to
+decrypt. An attacker that drops, duplicates, or reorders an epoch header therefore
+converts a silent fork into a visible failure one epoch later, and a failed
+decryption is an ordinary event the application already handles.
+
+The ordering convention matters for interoperability. Each party absorbs
+headers as it processes them: on receiving an epoch it absorbs the peer's
+header, takes the receiving root step, then absorbs its own new header and
+takes the sending step, so both absorb the same global sequence. Finally
+$\TH_{t-1}$ sits inside the signed header, so the attestation commits to the
+history as the sender saw it and a receiver whose chain disagrees rejects the
+epoch before any state advances.
+
+\subsection{Protocol}
+
+Algorithm~\ref{alg:send} gives both paths. The attestation is computed once,
+at epoch opening, and cached for the rest of the epoch, so the signing cost is
+per epoch while the bytes may be per message. That split creates a design
+choice the Double Ratchet does not have, and we implement both answers.
+
+SIKRE-S repeats the cached signature in every message of the epoch. The
+signature is identical each time, so the receiver checks it once at the epoch
+boundary and afterwards compares the 64 bytes against the accepted value,
+rejecting any message whose attestation differs.
+
+SIKRE-E sends the attestation only in the first message of an epoch and sets a
+header flag to say so. A message arriving before its epoch's attested header
+is not yet verifiable, and dropping it would be wrong since the header may be
+in flight, so the receiver holds such messages in a pending buffer keyed by
+epoch and bounded by the same window as the skipped-key table, releasing them
+once the attested header arrives and the ratchet step completes. Every message
+is eventually delivered in both modes. A receiver therefore stores the usual
+Double Ratchet state, the attestation accepted for the current epoch, the
+transcript value $\TH$, and in mode E that buffer, empty under in-order
+delivery. Section~\ref{sec:variants} states the conditions selecting each
+mode.
+
+\begin{algorithm}[t]
+\caption{SIKRE epoch handling. Part A: opening an epoch and sending. Part B: receiving.}
+\label{alg:send}
+\scriptsize
+\begin{algorithmic}[1]
+\Statex \textbf{A. Epoch start and send}
+\Require state with $\RK_{t-1}$, peer share $B_{t-1}$, identity $ik$
+\Statex \textbf{On the first send after a receive:}
+\State $(a_t, A_t) \gets$ fresh X25519 ratchet pair
+\State $b_t \gets H_b(\texttt{"SIKRE-blind-v1"} \| \RK_{t-1} \| t)$
+\State $V_t \gets \IK + b_t\cdot B$; \quad $s_t \gets ik + b_t$
+\State $\TH_t \gets \mathrm{H}(\TH_{t-1} \| A_t \| t \| PN_t)$
+\State $h_t \gets (t, A_t, PN_t, \TH_{t-1})$
+\State $\sigma_t \gets \Sig_{s_t}(h_t)$ \Comment{cached for the epoch}
+\State $dh_t \gets \mathrm{X25519}(a_t, B_{t-1})$
+\State $(\RK_t, \CK_{t,0}) \gets \kdf(\RK_{t-1}; dh_t \| \TH_t)$
+\Statex \textbf{For each message:}
+\State $\CK_{t,i+1}, \mathit{seed} \gets \mathrm{HMAC}(\CK_{t,i},\cdot)$
+\State $(\MK, N) \gets \kdf(\mathit{salt}{=}dh_t; \mathit{seed})$
+\State \Return $h_t \| \sigma_t \| \mathrm{AEAD}_{\MK,N}(m, \mathit{ad} \| h_t)$
+\Statex \textbf{B. Receive}
+\Statex \textbf{given} frame $h \| \sigma \| c$, state, peer identity $\IK$
+\If{$A$ in $h$ equals the current peer share}
+  \State verify $\sigma$ equals the accepted attestation of this epoch
+  \State decrypt with the chain and \textbf{return}
+\EndIf
+\State $b \gets H_b(\texttt{"SIKRE-blind-v1"} \| \RK \| t)$
+\State $V \gets \IK + b\cdot B$
+\If{$\mathrm{Verify}_V(h, \sigma)$ fails \textbf{or} $\TH_{t-1}$ in $h$ differs
+from $\TH$}
+  \State \textbf{reject} \Comment{no state is advanced}
+\EndIf
+\State store skipped keys up to $PN$
+\State $dh \gets \mathrm{X25519}(a, A)$
+\State $\TH \gets \mathrm{H}(\TH \| A \| t \| PN)$
+\State $(\RK, \CK) \gets \kdf(\RK; dh \| \TH)$; start own epoch
+\State decrypt with $(\MK, N) \gets \kdf(\mathit{salt}{=}dh; \mathit{seed})$
+\end{algorithmic}
+\end{algorithm}
+
+The ordering of operations in part B is significant. Verification of
+the attestation and the check on $\TH_{t-1}$ both happen before the ratchet
+step, so a rejected frame leaves the receiver byte for byte as it was. Nothing
+is advanced, no skipped keys are derived and stored, and the peer's ratchet
+share is not adopted. A forged or replayed epoch is therefore not a way to
+desynchronize a session or to force a victim into deriving key material, which
+are the usual secondary effects of an unauthenticated ratchet step. The
+blinding scalar is derived from $\RK_{t-1}$, the root the receiver holds before
+that step, which is exactly the value the sender used, so the two sides agree
+on $V_t$ without transmitting anything.
+
+\subsection{SIKRE-D: a deniable attestation}
+\label{sec:dvs}
+
+Proposition~\ref{prop:den} shows an outsider cannot verify a SIKRE-S
+attestation. The receiver is a different matter. It holds $\RK_{t-1}$, so it
+can compute $V_t$, and it can hand both to a third party, who then verifies the
+signature and learns that the sender produced that header. The Double Ratchet
+gives no such transcript, because its authentication is a MAC the receiver
+could equally have computed. SIKRE-S therefore trades a measurable
+authentication gain for a loss in deniability toward a cooperating receiver,
+and some deployments will not accept that trade.
+
+SIKRE-D removes the loss by making the attestation forgeable by the receiver
+and nobody else. It replaces the signature with a two-member Schnorr OR-proof
+over the ring
+\begin{equation}
+\label{eq:ring}
+\mathcal{R}_t = \big\{\, V_t,\;\; \IK_{\text{peer}} + b_t\cdot B \,\big\},
+\end{equation}
+Both members are blinded by the same $b_t$, so both parties can form both
+points, and an outsider can form neither. The sender knows the discrete log
+$ik + b_t$ of the first member; the receiver knows $ik_{\text{peer}} + b_t$ of
+the second. The OR-proof reveals which statement is being proved to nobody,
+which is the witness indistinguishability that
+Proposition~\ref{prop:den2} rests on, so a verified proof establishes only that
+one of the two parties produced it. Toward a third party that is no evidence at
+all, and toward the receiver it is evidence it could have manufactured itself.
+
+The proof is four scalars, 128 bytes, and verification checks
+\begin{align}
+\label{eq:ringsig}
+R_1 &= s_1 \cdot B - c_1 \cdot V_t, \quad
+R_2 = s_2 \cdot B - c_2 \cdot (\IK_{\text{peer}} + b_t B), \nonumber \\
+&\quad\; c_1 + c_2 \stackrel{?}{=} H_b(h_t \| R_1 \| R_2 \| \mathcal{R}_t).
+\end{align}
+The signer picks a random nonce for its own member, simulates the other member
+by sampling its challenge and response and solving for the commitment, then
+splits the hash output so that the two challenges sum to it. This is the
+standard construction, and its cost is two scalar multiplications on each side
+rather than one, which Table~\ref{tab:cost} measures at roughly twice SIKRE-S.
+
+The trade-off is exact. The property that makes SIKRE-D deniable, namely that
+the receiver can produce a valid proof, is the same property that allows a
+stolen receiver state to produce one. SIKRE-D therefore gives up
+resistance to key-compromise impersonation, the headline result of
+Section~\ref{sec:res-games}, and keeps M2 and M3 untouched. A deployment picks
+according to which it fears more: a third party that is shown a transcript, or
+an attacker that lifts the receiver's state. Table~\ref{tab:games} reports
+both sides of that choice as measured numbers rather than as a discussion.
+
+\subsection{Selecting a variant}
+\label{sec:variants}
+
+The three variants divide into two security profiles. SIKRE-S and SIKRE-E are
+one construction with two carriage rules: both sign the epoch header once
+under Equation~\ref{eq:sk}, so both satisfy Theorem~\ref{thm:unforge} and
+appear identically in Table~\ref{tab:games}. SIKRE-S repeats the 64-byte
+attestation on every message and tolerates the loss of any single message.
+SIKRE-E sends it once per epoch, so an in-epoch message is the same 125 bytes
+as the Double Ratchet (Table~\ref{tab:cost}), at the cost of buffering a
+message that arrives before its epoch header. SIKRE-E suits bursty traffic
+under constrained bandwidth, a regime Section~\ref{sec:res-cost} quantifies,
+and SIKRE-S suits alternating turns, at which point the two cost the same, and
+receivers unable to buffer.
+
+SIKRE-D is the second profile. It replaces the signature with the ring
+attestation of Equation~\ref{eq:ring}, which the receiver can also produce,
+restoring deniability toward a cooperating receiver
+(Proposition~\ref{prop:den2}) and removing resistance to key-compromise
+impersonation, since a stolen receiver state closes the ring and its E5 rate
+in Table~\ref{tab:games} returns to 1.00. It costs 128 bytes per epoch and
+about twice the epoch computation, and suits a deployment treating a
+transcript shown by the receiver as the greater concern. M2 and M3 are present
+in all three variants, so chain-key confinement and transcript binding do not
+depend on this choice.
+
+\section{Security analysis}
+\label{sec:sec}
+
+This section states the guarantees SIKRE provides and the assumptions behind
+them. We work in the random oracle model for $H_b$ and rely on four standard
+assumptions, one per result: discrete logarithm in the prime-order subgroup of
+Ed25519 for Theorem~\ref{thm:unforge}; snPRF-ODH for HKDF extraction,
+Definition~\ref{def:prfodh}, for Theorem~\ref{thm:confine}; collision
+resistance of SHA-256 with HKDF as a pseudorandom function and AEAD integrity
+for Theorem~\ref{thm:transcript}; and the random oracle alone for
+Proposition~\ref{prop:den}. The proofs are reductions, and
+Section~\ref{sec:res-games} checks them by running the attacks.
+
+\subsection{Assumptions and the forging game}
+
+Nothing beyond these assumptions is needed, which is the gain from
+Section~\ref{sec:rationale}: with no adversary-chosen element in the key, the
+attestation is ordinary key-prefixed Schnorr under a shifted key, and the
+shift is a value the reduction can compute.
+
+\begin{definition}[Epoch unforgeability]
+\label{def:euf}
+Let $P$ and $Q$ be honest parties running SIKRE. The adversary $\mathcal{A}$
+receives one exposure class, may ask $P$ for epochs of its choice, and may
+query $H_b$. It wins if $Q$ accepts an epoch header $h^{*}$ with attestation
+$\sigma^{*}$ such that $P$ never produced $h^{*}$. We write its advantage
+$\Adv^{\mathrm{epoch}}_{\mathrm{SIKRE}}(\mathcal{A})$.
+\end{definition}
+
+We use the general forking lemma in the form of Bellare and Neven: if an
+algorithm that makes $q_h$ random oracle queries succeeds with probability
+$\epsilon$, then rewinding it to a chosen query and answering differently
+yields two related successes with probability at least
+$\epsilon(\epsilon/q_h - 1/L)$.
+
+\subsection{Epoch unforgeability}
+
+\begin{theorem}[Two-secret epoch authority]
+\label{thm:unforge}
+Let $\mathcal{A}$ be an adversary as in Definition~\ref{def:euf} making $q_s$
+epoch queries and $q_h$ random oracle queries, given either
+\emph{(i)} the complete session state of either party, with $ik_P$ withheld, or
+\emph{(ii)} $ik_P$ with the root key $\RK_{t-1}$ withheld. Then there are
+algorithms $\mathcal{B}$ and $\mathcal{C}$, running in about the time of
+$\mathcal{A}$, with
+\begin{equation}
+\label{eq:bound1}
+\begin{split}
+\Adv^{\mathrm{epoch}}_{\mathrm{SIKRE}}(\mathcal{A}) \;\le\;
+&\sqrt{q_h \cdot \Adv^{\mathrm{dl}}_{\mathbb{G}}(\mathcal{B})}
++ \Adv^{\mathrm{prf}}_{\kdf}(\mathcal{C}) \\
+&+ \frac{q_s(q_h + q_s) + q_h + 1}{L}
++ \frac{q_h}{2^{256}} .
+\end{split}
+\end{equation}
+\end{theorem}
+
+\begin{proof}
+\emph{Case (i): the root key is known, the identity secret is not.}
+
+\textbf{Game 0} is the game of Definition~\ref{def:euf}.
+
+\textbf{Game 1} replaces the deterministic nonce
+$r = H_b(\mathit{nk}_t \| h)$ of Equation~\ref{eq:sign} with a scalar drawn
+uniformly and independently per epoch query. The prefix $\mathit{nk}_t$ is a
+hash of a string containing $ik_P$, which $\mathcal{A}$ does not hold and
+which is uniform in its view, so in the random oracle model the values
+$H_b(\mathit{nk}_t \| h)$ on distinct $h$ are independent and uniform. The
+games part only if $\mathcal{A}$ queries $H_b$ at a point containing
+$\mathit{nk}_t$, each query doing so with probability $2^{-256}$, hence
+$|\Pr[\mathrm{G}_1] - \Pr[\mathrm{G}_0]| \le q_h/2^{256}$. The hop comes
+first so that Game 2 may discard the real signing procedure outright.
+
+\textbf{Game 2} answers epoch queries without $ik_P$. On a query $h$, sample
+$k, S \leftarrow \mathbb{Z}_L$, set $R := S\cdot B - k\cdot V_t$, and program
+$H_b(R \| V_t \| h) := k$. In Game 1 the triple $(R,k,S)$ is uniform subject to
+$S\cdot B = R + k V_t$, because $r$ is uniform and $k$ is a fresh oracle value;
+in Game 2 it is uniform subject to the same equation. The two distributions are
+equal, which is the honest-verifier zero-knowledge property of Schnorr, so the
+games part only if programming hits an already assigned point. Over all
+queries that costs at most $q_s(q_h + q_s)/L$. Game 2 uses $ik_P$ nowhere.
+
+\textbf{Game 3} is the reduction. $\mathcal{B}$ receives a discrete logarithm
+challenge $Y \in \mathbb{G}$ and sets $\IK_P := Y$. It runs $\mathcal{A}$ as in
+Game 2. Suppose $\mathcal{A}$ wins with probability $\epsilon$, producing
+$(h^{*}, \sigma^{*} = (R^{*}, S^{*}))$ accepted under
+$V^{*} = Y + b^{*}\cdot B$. Verification forces $\mathcal{A}$ to have queried
+$H_b$ at $(R^{*} \| V^{*} \| h^{*})$, except with probability $1/L$. Let $J$ be
+the index of that query. $\mathcal{B}$ reruns $\mathcal{A}$ on the same coins
+with the same oracle answers before index $J$ and a fresh $k' \ne k$ at index
+$J$. By the general forking lemma both runs succeed on the same $h^{*}$ and
+$R^{*}$ with probability at least $\epsilon(\epsilon/q_h - 1/L)$, giving
+\begin{equation}
+\label{eq:fork}
+S^{*} = r^{*} + k\,s^{*}, \qquad S^{*\prime} = r^{*} + k'\,s^{*} \pmod L,
+\end{equation}
+for $s^{*} = y + b^{*}$ and $y = \log_B Y$. Subtracting,
+\begin{equation}
+\label{eq:extract}
+y \;=\; \frac{S^{*} - S^{*\prime}}{k - k'} \;-\; b^{*} \bmod L .
+\end{equation}
+Every term on the right is available to $\mathcal{B}$: the two signatures and
+challenges come from the two runs, and $b^{*} = H_b(\cdot \| \RK_{t-1} \| t)$ is
+computable because this case hands the root key to $\mathcal{A}$, hence to
+$\mathcal{B}$. So $\mathcal{B}$ outputs $y$ and solves the challenge. Writing
+$\Adv^{\mathrm{dl}}_{\mathbb{G}}(\mathcal{B}) \ge \epsilon(\epsilon/q_h - 1/L)$
+and solving for $\epsilon$ gives
+$\epsilon \le \sqrt{q_h \Adv^{\mathrm{dl}}_{\mathbb{G}}(\mathcal{B})} + q_h/L$.
+
+Equation~\ref{eq:extract} depends on the construction of
+Section~\ref{sec:rationale}. Under the superseded key
+$V_t = \IK + A_t + b_t B$ the extracted value would be $y + \alpha^{*}$ with
+$\alpha^{*} = \log_B A_t^{*}$ chosen by $\mathcal{A}$ and unknown to
+$\mathcal{B}$, so no reduction is possible, and Equation~\ref{eq:attack} shows
+the scheme itself fails there.
+
+\emph{Case (ii): the identity secret is known, the root key is not.}
+
+\textbf{Game 1$'$} replaces $\RK_{t-1}$ with a uniform $256$-bit string. Since
+$\RK_{t-1}$ is an HKDF output on inputs $\mathcal{A}$ does not control, the
+change costs $\Adv^{\mathrm{prf}}_{\kdf}(\mathcal{C})$.
+
+If $\mathcal{A}$ never queries $H_b$ at a point containing $\RK_{t-1}$, then
+$b^{*}$ is uniform in $\mathbb{Z}_L$ and independent of its view, so
+$V^{*} = \IK_P + b^{*}\cdot B$ is uniform in $\mathbb{G}$ and independent of its
+view. The receiver computes $V^{*}$ itself; $\mathcal{A}$ cannot choose it and
+cannot evaluate it. For a candidate forgery $(R^{*},S^{*})$ the verification
+equation $S^{*}\cdot B = R^{*} + k^{*} V^{*}$ then holds with probability
+$1/L$ for each of the at most $q_h + 1$ values $k^{*}$ that $\mathcal{A}$ can
+cause to be used, giving $(q_h+1)/L$. If instead $\mathcal{A}$ does query
+$H_b$ at that point, it has guessed a uniform $256$-bit string, which costs
+$q_h/2^{256}$. Note that knowing $ik_P$ does not help: it cancels in neither
+equation without $b^{*}$.
+
+Adding the two cases and collecting terms gives
+Equation~\ref{eq:bound1}.
+\end{proof}
+
+The theorem says nothing about an adversary holding both secrets; such an
+adversary is the sender for every cryptographic purpose, and
+Table~\ref{tab:heal} reports that case. One consequence deserves emphasis: the
+identity key never changes, so recovery after its loss depends on the root key
+moving beyond the adversary's reach, ordinary post-compromise security needing
+a passive adversary for a round trip. SIKRE adds the converse direction, since
+the root key moving does not help an adversary that never held $ik_P$.
+
+\subsection{A mechanical check on the key shape}
+\label{sec:algcheck}
+
+The forgery of Section~\ref{sec:rationale} is linear: it uses no property of
+the hash function and nothing about the key schedule, only a term the
+adversary controls cancelling the identity term. That class of error is
+decidable, so we decide it. Work in the generic group model, with the only
+operations being addition of points and multiplication by known scalars. Every
+point is a formal combination over a basis of secrets, and a party knows a
+point's discrete log exactly if that combination has zero coefficient on every
+secret it does not hold. With $\mathcal{K}$ the secrets the adversary holds,
+let the verifier compute
+\begin{equation}
+\label{eq:designspace}
+V \;=\; \sum_{x \in \mathcal{F}} c_x\,X \;+\; \sum_{y \in \mathcal{C}} d_y\,Y ,
+\end{equation}
+for $\mathcal{F}$ the terms fixed by the verifier and $\mathcal{C}$ the
+points the prover supplies. The adversary sets each $Y \in \mathcal{C}$ to a
+combination of points it has seen. The design is unsound exactly if some
+such assignment leaves $V$ with zero coefficient on every secret outside
+$\mathcal{K}$, which is a small linear system over $\mathbb{Z}_L$.
+
+We run the procedure over five candidate shapes. The superseded shape is
+flagged under every exposure class with the witness
+$A_t = z\cdot B - \IK - b_t B$, Equation~\ref{eq:attack} recovered
+mechanically, and folding in the peer's share fails the same way; dropping the
+blind leaves a key any outsider forms, so Proposition~\ref{prop:den} fails;
+dropping the identity term leaves a key the root state alone signs under. Only
+Equation~\ref{eq:vk} survives all four counts (Table~\ref{tab:algcheck}).
+
+\begin{table}[t]
+\caption{Generic-group check over candidate epoch keys. ``Forgeable'' means
+some adversary holding one of the two secrets can obtain a key it can sign
+under; ``outsider forms $V$'' means the attestation is checkable by a third
+party, which costs deniability.}
+\label{tab:algcheck}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+& \multicolumn{2}{c}{Forgeable with} & Outsider \\
+\cmidrule(lr){2-3}
+Epoch key $V_t$ & root only & identity only & forms $V$ \\
+\midrule
+$\IK + A_t + b_t B$ (superseded) & yes & yes & no \\
+$\IK + B_{t-1} + b_t B$          & yes & yes & no \\
+$\IK$ (no blind)                 & no  & yes & \textbf{yes} \\
+$b_t B$ (no identity)            & yes & no  & no \\
+$\IK + b_t B$ (shipped)          & \textbf{no} & \textbf{no} & \textbf{no} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The procedure is a filter rather than a proof. It models the group algebra
+only and says nothing about hash functions, so an attack that depends on their
+structure passes it. Its value is that it decides one class of error at low
+cost, and that class includes the error our manual review did not detect.
+
+\subsection{Chain-key confinement}
+
+Equation~\ref{eq:mk} keys HKDF extraction with $dh_t$, so the assumption must
+be stated for the distribution $dh_t$ actually has: an X25519 output is a
+curve point's $u$-coordinate, not a uniform string, and it is not independent
+of the public shares. The right primitive is therefore PRF-ODH rather than a
+bare dual-PRF claim.
+
+\begin{definition}[snPRF-ODH for HKDF extraction]
+\label{def:prfodh}
+Let $\mathsf{Ext}(\kappa,x) = \mathrm{HMAC}(\kappa,x)$. Draw $u,v$ uniformly
+from $\mathbb{Z}_L$ and give the adversary $uB$ and $vB$. It names a label
+$x^{*}$ and receives either $\mathsf{Ext}(\mathrm{DH}(u,vB), x^{*})$ or a
+uniform string of that length. It may query
+$\mathsf{Ext}(\mathrm{DH}(u,W),x)$ for any $W \neq vB$ and any $x$, and
+$\mathsf{Ext}(\mathrm{DH}(w,vB),x)$ for any $w$ and any $x \neq x^{*}$. Its
+distinguishing advantage is
+$\Adv^{\mathrm{prfodh}}_{\mathbb{G},\mathsf{Ext}}$. This is the standard
+snPRF-ODH notion, the one the analysis of TLS 1.3 uses for the same purpose.
+\end{definition}
+
+The oracles are required by the reduction: a session derives message keys
+under many epoch secrets and the adversary receives a chain key from one of
+them, so the reduction must answer extraction queries under related
+Diffie--Hellman values, which a plain dual-PRF assumption does not supply.
+
+\begin{theorem}[Confinement]
+\label{thm:confine}
+Let $\mathcal{A}$ hold $\CK_{t,i}$, every public value of the session, and
+every message key outside epoch $t$. Let it try to distinguish $\MK_{t,j}$ for
+$j \ge i$ from uniform. Then, over $q_e$ epochs,
+\begin{equation}
+\label{eq:bound2}
+\Adv^{\mathrm{read}}_{\mathrm{SIKRE}}(\mathcal{A}) \;\le\;
+q_e \cdot \Adv^{\mathrm{prfodh}}_{\mathbb{G},\mathsf{Ext}}(\mathcal{B}) +
+\Adv^{\mathrm{prf}}_{\mathrm{HKDF}}(\mathcal{C}).
+\end{equation}
+\end{theorem}
+
+\begin{proof}
+A hybrid over the $q_e$ epochs fixes the challenge epoch $t$ and costs the
+factor $q_e$. Write $\mathsf{Ext}$ for HKDF extraction and $\mathsf{Exp}$ for
+expansion, so Equation~\ref{eq:mk} reads
+$\MK_{t,j} \| N_{t,j} = \mathsf{Exp}(\mathsf{Ext}(dh_t,\mathit{seed}_{t,j}),
+\mathit{info})$.
+
+\textbf{Game 0} is the real game. Holding $\CK_{t,i}$, the adversary computes
+every $\mathit{seed}_{t,j}$ with $j \ge i$ from Equation~\ref{eq:dr-chain}, and
+holds neither ratchet secret of epoch $t$.
+
+\textbf{Game 1} replaces $\mathsf{Ext}(dh_t,\mathit{seed}_{t,j})$ with a
+uniform key. The reduction $\mathcal{B}$ plants its challenge shares $uB$ and
+$vB$ as the two ratchet shares of epoch $t$ and sets
+$x^{*} = \mathit{seed}_{t,j}$. Message keys of other epochs use a share
+different from $vB$, so the first oracle of Definition~\ref{def:prfodh}
+answers them; keys of epoch $t$ under other labels are answered by the second.
+Crucially $\mathcal{B}$ hands $\mathcal{A}$ the chain key honestly, since
+$\CK_{t,i}$ comes from the root chain and is independent of $dh_t$. A real
+challenge gives Game 0 and a uniform one Game 1, so the hop costs
+$\Adv^{\mathrm{prfodh}}_{\mathbb{G},\mathsf{Ext}}(\mathcal{B})$.
+
+\textbf{Game 2} replaces the expansion output with uniform bits, which costs
+$\Adv^{\mathrm{prf}}_{\mathrm{HKDF}}(\mathcal{C})$ now that the extraction
+output is a uniform key. In Game 2 the message key is independent of
+everything $\mathcal{A}$ holds, so its advantage is zero. Collecting the hops
+gives Equation~\ref{eq:bound2}.
+\end{proof}
+
+The reduction works because the chain key is a root-chain value carrying no
+information about $dh_t$, so releasing it does not affect the simulation. For
+the Double Ratchet the same quantity is $1$, since Equation~\ref{eq:dr-chain}
+turns the chain key straight into the message key, and
+Section~\ref{sec:res-games} measures that separation.
+
+\subsection{Transcript agreement}
+
+\begin{theorem}[Divergence detection]
+\label{thm:transcript}
+Suppose parties $P$ and $Q$ have accepted epoch-header sequences
+$\mathcal{H}_P \neq \mathcal{H}_Q$ as ordered lists. Then $Q$ rejects the next
+message $P$ sends, except with probability
+\begin{equation}
+\label{eq:bound3}
+\Adv^{\mathrm{cr}}_{\mathrm{SHA\text{-}256}}(\mathcal{B}_1) +
+\Adv^{\mathrm{prf}}_{\mathrm{HKDF}}(\mathcal{B}_2) +
+\Adv^{\mathrm{auth}}_{\mathrm{AEAD}}(\mathcal{B}_3).
+\end{equation}
+\end{theorem}
+
+\begin{proof}
+First, $\TH$ separates the sequences. Suppose $\TH_P = \TH_Q$ while
+$\mathcal{H}_P \neq \mathcal{H}_Q$, and take the last index at which the lists
+differ. Either the headers at that index differ, and Equation~\ref{eq:th} maps
+two distinct inputs to one output, handing $\mathcal{B}_1$ a SHA-256
+collision; or those headers agree and the prefixes differ, and induction on
+the shorter lists applies, with base case $\TH_0$ fixed and equal. Hence
+$\TH_P \neq \TH_Q$ up to the collision advantage.
+
+Second, divergent $\TH$ forces divergent keys. By Equation~\ref{eq:root} the
+root update takes $dh_t \| \TH_t$ as input keying material, so $P$ and $Q$
+invoke HKDF on distinct inputs. Replacing HKDF by a random function, at cost
+$\Adv^{\mathrm{prf}}_{\mathrm{HKDF}}(\mathcal{B}_2)$, makes the two chain keys
+independent and uniform.
+
+Third, independent keys fail the tag check. $Q$ derives its message key from
+its own chain key through Equation~\ref{eq:mk}, so that key is independent of
+the one $P$ encrypted under. Accepting $P$'s ciphertext means producing a
+valid AEAD tag under an independent key, of probability at most
+$\Adv^{\mathrm{auth}}_{\mathrm{AEAD}}(\mathcal{B}_3)$, about $2^{-128}$ for
+AES-GCM with a 128-bit tag. Summing the three terms gives
+Equation~\ref{eq:bound3}.
+\end{proof}
+
+The guarantee is detection within one epoch, not prevention, and it is weaker
+than the dedicated active-attack detection
+schemes~\cite{clone2025mitm}. Its advantage is cost: it requires no additional
+message, and it converts a silent disagreement about history into a decryption
+failure that the application layer already handles.
+
+\subsection{Deniability}
+
+\begin{definition}[Outsider deniability]
+\label{def:den}
+A judge $\mathcal{J}$ holds the network transcript, both long-term public
+keys, and every ratchet share, but no session secret. An attestation scheme is
+outsider deniable if a simulator given only those public values produces
+attestations $\mathcal{J}$ cannot distinguish from real ones.
+\end{definition}
+
+\begin{proposition}[SIKRE-S is outsider deniable]
+\label{prop:den}
+Let $\mathcal{S}$ sample $R$ uniformly from the prime-order subgroup and $S$
+uniformly from $\mathbb{Z}_L$ and output $(R,S)$. A judge making $q_h$ random
+oracle queries distinguishes $\mathcal{S}$ from real attestations with
+advantage at most $q_h/L$.
+\end{proposition}
+
+\begin{proof}
+In a real attestation $R = r\cdot B$ with $r$ uniform, so $R$ is uniform in the
+subgroup. Condition on $R$; then $S = r + k\,s_t$ with
+$k = H_b(R \| V_t \| h_t)$. To learn $k$, $\mathcal{J}$ must query $H_b$ at a
+point containing $V_t = \IK + b_t\cdot B$, and $b_t$ is a random oracle output
+on $\RK_{t-1}$, beyond $\mathcal{J}$'s reach, so $V_t$ is uniform in its view
+and each query hits it with probability $1/L$. Absent such a query $k$ is
+uniform and independent of $R$, and since $s_t \neq 0$ the product $k\,s_t$ is
+uniform, so $S$ is uniform given $R$. Real and simulated attestations have the
+same distribution except on that event, of probability at most $q_h/L$.
+\end{proof}
+
+\begin{proposition}[SIKRE-D is deniable toward the receiver]
+\label{prop:den2}
+In SIKRE-D the receiver holds the discrete log $ik_{\mathrm{peer}} + b_t$ of
+the second ring member of Equation~\ref{eq:ring}. Running the signer at index
+$1$ it produces proofs that verify for any header of its choice, and the
+witness indistinguishability of the Schnorr OR-proof makes those proofs
+identically distributed to the sender's, so an attestation is consistent with
+a transcript the receiver wrote alone and is not evidence against the sender.
+\end{proposition}
+
+Proposition~\ref{prop:den} is weaker than the full notions in the recent
+literature~\cite{katsumata2025deniability}, since a receiver revealing
+$\RK_{t-1}$ lets a judge compute $V_t$ and verify, and SIKRE-D closes that
+path at the cost named in Section~\ref{sec:res-games}.
+
+\section{Implementation and experimental setup}
+\label{sec:impl}
+
+We implement both protocols in one code base, so every comparison runs through
+the same harness. This section describes the implementation, the data, and the
+measurement method, and all artifacts are open.
+
+\subsection{Implementation}
+
+The artifact is at \url{https://github.com/rsahaaot/sikre} and contains both
+protocols, the adversaries, the traces, the figure scripts, and the JSON
+output behind every number reported here. The implementation is Python over
+libsodium and OpenSSL through PyNaCl and the \texttt{cryptography} package,
+so curve and scalar arithmetic, hashing, and AEAD run in C while the protocol
+logic, the adversaries, and the harness are Python. Key blinding uses the
+libsodium primitives for scalar addition and for base-point multiplication
+without clamping, required because $s_t$ in Equation~\ref{eq:sk} is a reduced
+rather than a clamped scalar. Signatures verify through the stock Ed25519
+verifier.
+
+The baseline is a Double Ratchet implementation that follows the
+specification~\cite{dr-spec}, including skipped-key storage with a bound of 256
+and the same AEAD, header layout, and KDF labels as SIKRE at every point the
+protocols agree. Both pass the same correctness tests: in-order delivery, reordering, message
+loss, long runs, and rejection of tampered frames. A second test file pins
+Section~\ref{sec:rationale} by forging an attestation against the superseded
+key of Equation~\ref{eq:attack} and checking that the same move fails against
+Equation~\ref{eq:vk}. The decision procedure of Section~\ref{sec:algcheck} is
+a third module and reproduces Table~\ref{tab:algcheck} in under a second.
+
+\subsection{Data and measurement}
+
+Overhead depends on the epoch turnover rate, a function of conversation
+structure, so the trace experiments use the Cornell Movie-Dialogs
+Corpus~\cite{cornell2011}, an open corpus with speaker labels. We extract two-party stretches of at least 12 utterances; the sample holds 300
+conversations, 6259 messages and 5779 epochs, so 1.08 messages per epoch at a
+mean payload of 57.7 bytes. Scripted dialogue alternates almost every line,
+the worst case for a per-epoch cost, so we also sweep burstiness from 1 to 16
+messages per turn in preference to a second corpus chosen for its bursts.
+
+Timings are medians of seven batches after a warm-up on two cores of a shared
+cloud instance with no GPU, and each reported figure is the median of six such
+runs with the range given. Protocol-level times include the Python layer and
+are upper bounds on a native implementation. Host load moved absolute figures
+by up to a factor of 1.5 between runs while the ordering and the per-epoch
+ratio held, so we treat the operation count as the portable statement: one
+signature and one verification per epoch, one extra extract-and-expand per
+message. Byte counts are exact wire lengths, and game and healing figures are
+rates over 200 and 40 to 80 independent trials.
+
+\section{Results and analysis}
+\label{sec:res}
+
+We report four groups of results: the advantage each exposure class buys an
+adversary, the duration of that advantage on real traces, the cost of SIKRE in
+bytes and time, and the outcome of the statistical tests. Each group answers a
+question raised in Sections~\ref{sec:gap} and~\ref{sec:sec}.
+
+\subsection{Exposure games}
+\label{sec:res-games}
+
+Table~\ref{tab:games} gives the success rate of every adversary over 200
+trials. The pattern is sharp because the outcomes are structural rather than
+probabilistic: an adversary either holds the secret the derivation needs or it
+does not.
+
+\begin{table}[t]
+\caption{Adversary success rate by exposure class and goal, 200 trials per
+cell. Blank cells are goals that class cannot reach in any protocol.}
+\label{tab:games}
+\centering
+\footnotesize
+\begin{tabular}{@{}llccc@{}}
+\toprule
+Class & Goal & DR & SIKRE-S & SIKRE-D \\
+\midrule
+E1 MsgKey      & READ   & 1.00 & 1.00 & 1.00 \\
+E1 MsgKey      & INJECT & 1.00 & 1.00 & 1.00 \\
+E2 ChainKey    & READ   & 1.00 & \textbf{0.00} & \textbf{0.00} \\
+E2 ChainKey    & INJECT & 1.00 & \textbf{0.00} & \textbf{0.00} \\
+E3 RootKey     & HIJACK & 1.00 & \textbf{0.00} & \textbf{0.00} \\
+E4 RatchetSK   & any    & 0.00 & 0.00 & 0.00 \\
+E5 PeerState   & HIJACK & 1.00 & \textbf{0.00} & 1.00 \\
+E6 IdentityKey & HIJACK & 0.00 & 0.00 & 0.00 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+
+Four results are of interest. E2 separates the designs completely: a chain key
+gives the Double Ratchet adversary both reading and forging and gives the
+SIKRE adversary nothing, which is Theorem~\ref{thm:confine} in practice. E3
+and E5 separate them for impersonation, since a root key or a receiver's own
+state opens a forged epoch against the Double Ratchet and not against SIKRE-S,
+which is Theorem~\ref{thm:unforge}; E5 is the key-compromise-impersonation
+case of~\cite{alwen2025policy}, the one a hardware-held identity key removes.
+E1 and E6 are equally informative: a leaked message key breaks that message in
+both protocols, and an identity key alone opens nothing in either, so the gain
+comes from requiring two secrets rather than from moving trust onto one. E5
+for SIKRE-D is the measured price of deniability, the receiver closing the
+ring so that a receiver-state dump impersonates the sender.
+
+\subsection{Healing on conversation traces}
+\label{sec:res-heal}
+
+Table~\ref{tab:heal} replays conversations and compromises one party at a
+random point, on the corpus, in which speakers alternate almost every message,
+and on a burst-4 setting closer to deployed messaging.
+
+\begin{table}[t]
+\caption{Healing after a compromise. ``Window'' is the mean number of
+successful attempts; ``heal'' is the mean number of messages before attempts
+stop working. Corpus: 57 trials. Burst-4: 40 trials.}
+\label{tab:heal}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}llcccc@{}}
+\toprule
+& & \multicolumn{2}{c}{Corpus} & \multicolumn{2}{c}{Burst-4} \\
+\cmidrule(lr){3-4}\cmidrule(lr){5-6}
+Protocol & Compromise & succ. & heal & succ. & heal \\
+\midrule
+\multirow{3}{*}{DR}
+ & chain key        & 0.05 & 0.05 & 0.75 & 0.75 \\
+ & session state    & 0.04 & 0.09 & 1.00 & 5.70 \\
+ & state + identity & 0.09 & 0.19 & 1.00 & 5.20 \\
+\midrule
+\multirow{3}{*}{SIKRE-S}
+ & chain key        & \textbf{0.00} & \textbf{0.00} & \textbf{0.00} & \textbf{0.00} \\
+ & session state    & \textbf{0.00} & \textbf{0.00} & \textbf{0.00} & \textbf{0.00} \\
+ & state + identity & 0.05 & 0.11 & 1.00 & 5.40 \\
+\midrule
+\multirow{3}{*}{SIKRE-D}
+ & chain key        & \textbf{0.00} & \textbf{0.00} & \textbf{0.00} & \textbf{0.00} \\
+ & session state    & \textbf{0.00} & \textbf{0.00} & \textbf{0.00} & \textbf{0.00} \\
+ & state + identity & 0.07 & 0.14 & 1.00 & 5.62 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Three observations follow. Burstiness determines the Double Ratchet's
+exposure: under alternating turns the ratchet advances on every message and a
+stale state is worthless at once, so the corpus column is near zero, while at
+four messages per turn a chain key reads a later message in 75\% of trials and
+a session-state dump injects in every trial, averaging three accepted
+injections before healing at about 5.7 messages. Deployed messaging is bursty,
+so the burst-4 column describes deployment. SIKRE removes that window rather
+than shortening it for both compromise classes excluding the identity key:
+there is nothing to heal from, because nothing worked. A compromise including
+the identity key behaves the same in all three protocols, three injections and
+healing at about 5.4 messages, and reporting it shows the advantage comes from
+splitting the secrets rather than from strength surviving total compromise.
+
+
+\subsection{Cost and bandwidth}
+\label{sec:res-cost}
+
+Table~\ref{tab:cost} gives costs as the median of six runs. Per message every
+SIKRE variant adds about $7\,\mu$s per side, the extra extract-and-expand of
+Equation~\ref{eq:mk}, and the variants are equal here because they derive
+message keys by the same expression. Per epoch SIKRE-S adds $358\,\mu$s, a
+factor of $3.0$ over a baseline whose epoch cost is two X25519 operations and
+a key generation, and the additions account for it: one blinded signature at
+$32.9\,\mu$s and one verification at $58.3\,\mu$s on each side of the turn.
+SIKRE-E costs the same, differing only in carriage, and SIKRE-D costs a
+further factor of two for two scalar multiplications per side. Absolute times
+vary with host load, over $[142,184]\,\mu$s for the baseline and
+$[324,548]\,\mu$s for SIKRE-S, so we treat the ratio and the operation count
+as the portable statements.
+
+An epoch is not a message: at the burstiness of deployed messaging an epoch
+turns over once per conversational turn, so a $358\,\mu$s addition is paid a
+few times a second at worst and is invisible beside network latency.
+
+\begin{table}[t]
+\caption{Measured cost. Each figure is the median of six independent runs,
+each itself a median over 700 to 2000 repetitions; wire size is for a 64-byte
+payload. The three variants derive message keys identically, so their
+per-message figures are equal by construction and are reported once. The
+epoch column spans $[142,184]$ for DR, $[324,548]$ for SIKRE-S/E and
+$[806,1244]$ for SIKRE-D on this shared host. The ML-DSA row uses a
+pure-Python implementation: its sizes are exact, its times are upper bounds.}
+\label{tab:cost}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+& Encrypt & Decrypt & Epoch & Wire \\
+Protocol & ($\mu$s) & ($\mu$s) & turnover ($\mu$s) & (B) \\
+\midrule
+DR      & 8.7 & 8.6 & 172 & 125 \\
+SIKRE-S & 15.8 & 15.7 & 530 & 189 \\
+SIKRE-E & 15.8 & 15.7 & 531 & 125 / 189$^{*}$ \\
+SIKRE-D & 15.8 & 15.7 & 1044 & 253 \\
+\midrule
+\multicolumn{5}{@{}l}{\textit{Primitives}} \\
+Blinded sign / verify & \multicolumn{4}{l}{32.9 / 58.3 $\mu$s, 64 B} \\
+Ring sign / verify & \multicolumn{4}{l}{171.2 / 329.7 $\mu$s, 128 B} \\
+X25519 scalar multiply & \multicolumn{4}{l}{53.5 $\mu$s} \\
+ML-DSA-44 sign / verify & \multicolumn{4}{l}{41.4 / 6.9 ms, 2420 B sig} \\
+\midrule
+\multicolumn{5}{@{}p{0.93\columnwidth}@{}}{\footnotesize $^{*}$125 B for a
+message inside an epoch, 189 B for the first message of an epoch, which is the
+only one carrying the attestation.} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Bandwidth depends on carriage mode and on burstiness. At one message per
+turn, SIKRE-S costs 125
+bytes per message against 61 for the Double Ratchet, because every message
+carries the attestation. SIKRE-E amortizes it: 93 bytes at two messages per
+turn, 77 at four, and 65 at sixteen, approaching the 61-byte baseline. On the
+corpus, which alternates at 1.08 messages per epoch, SIKRE-E saves little
+(120.1 against 125.0 bytes), as expected for the worst case. Delivery is
+complete in all four configurations, including SIKRE-E, in which held messages are
+released once their attested header arrives.
+
+The post-quantum row of Table~\ref{tab:cost} shows the cost the blinded design
+avoids: a per-epoch ML-DSA-44 attestation~\cite{fips204} costs 2420 bytes
+of signature plus 1312 for a verification key that has no blinded form and so
+must be sent, two orders of magnitude above 64 bytes, and the same pressure the
+Triple Ratchet reports a case with re-transmitted Kyber material at 2272
+bytes~\cite{dodis2025triple}.
+
+
+\subsection{Statistical test suite}
+\label{sec:res-stats}
+
+Across the 60 tests, two protocols by five input families by six tests, the
+smallest raw $p$-value is 0.0044 and the smallest Holm-adjusted value 0.264,
+so nothing is rejected at the 1\% level and the $p$-values sit close to the
+uniform distribution the null predicts. The avalanche measurement yields a mean
+flip probability of 0.49999 for the Double Ratchet and 0.50011 for SIKRE at a
+standard deviation of 0.0204, matching the 0.0204 expected from sampling noise
+at 600 samples. The tests separate nothing, and that is the useful result:
+biased key-derivation inputs leave no measurable trace in either protocol, so
+claims of better confusion and diffusion are unsupported by measurements of
+this kind, and the advantage of SIKRE is structural, as the exposure games
+show.
+
+\subsection{Comparison with recent work}
+\label{sec:compare}
+
+Table~\ref{tab:compare} places SIKRE against the closest designs, with a dash
+for a property a cited work does not target.
+
+\begin{table}[t]
+\caption{Comparison with related constructions. ``Epoch bytes'' counts the
+authentication material added per epoch.}
+\label{tab:compare}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+& Epoch & KCI & Chain-key & Outsider & PQ \\
+Design & bytes & resist & confine & deniable & \\
+\midrule
+Double Ratchet~\cite{dr-spec} & 0 & no & no & yes & no \\
+Ratcheted auth.~\cite{dowling2020necessity} & sig + key & yes & -- & no & no \\
+MARSHAL~\cite{marshal2022} & sig + key & yes & -- & no & no \\
+eSM~\cite{esm2024} & -- & yes & yes & -- & partial \\
+Triple Ratchet~\cite{dodis2025triple} & KEM material & no & no & yes & yes \\
+\textbf{SIKRE-S} & \textbf{64} & \textbf{yes} & \textbf{yes} & \textbf{yes} & no \\
+\textbf{SIKRE-D} & \textbf{128} & no & \textbf{yes} & \textbf{yes} & no \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+We state the differences precisely. Dowling and Hale
+establish that authentication must ratchet, and MARSHAL builds a protocol on
+that idea aimed at faster healing~\cite{dowling2020necessity,marshal2022};
+both distribute verification material for the new keys, whereas SIKRE derives it
+from state both parties already hold, and that derivation removes the key bytes and
+closes verification to outsiders. eSM targets a broader notion of compromise
+resilience~\cite{esm2024}, so it is not a substitute for a change this small,
+and the Triple Ratchet addresses post-quantum healing under bandwidth
+limits~\cite{dodis2025triple,auerbach2025compare}, composing with SIKRE in
+principle.
+
+\section{Deployment and outlook}
+\label{sec:disc}
+
+SIKRE is designed to drop into an existing Double Ratchet deployment. This
+section sets out its place, the choices a deployment makes, and the
+extensions it opens.
+
+\textbf{Hardware-backed identity keys.} SIKRE converts a capability modern
+platforms already provide into a security property. A secure element or
+platform keystore signs with a long-term key and refuses to export it, exactly
+the separation Theorem~\ref{thm:unforge} needs: session state and identity
+secret sit in different trust domains, and the receiver-state compromise of
+class E5 stops being an impersonation. Deployments without that separation
+still gain M2 and M3 in full, so the upgrade path is incremental.
+
+\textbf{Deniability as a configurable property.} SIKRE gives the deployment a
+choice with both sides measured, and Section~\ref{sec:variants} states the
+rule: SIKRE-S for impersonation resistance with deniability toward outsiders,
+SIKRE-D for a deployment treating a transcript shown by a cooperating receiver
+as the greater concern. A construction holding both properties at once is an
+attractive target, and the deniable ring signatures developed for the
+handshake~\cite{katsumata2025deniability} are a promising starting point.
+
+\textbf{A direct path to mechanized verification.} The analysis rests on
+standard assumptions, one per result, and Section~\ref{sec:algcheck} adds a
+decision procedure that rules out a class of key-shape error automatically.
+The state machine is the Double Ratchet's with one signed header field and one
+extra key-derivation input, so a model in the style of Cheval et
+al.~\cite{cheval2026} inherits most of an existing development, and a
+composition proof in the model of Alwen et al.~\cite{acd2019} is tractable
+given the modular structure of M1, M2 and M3.
+
+\textbf{Post-quantum composition.} SIKRE acts on epoch authentication and the
+Triple Ratchet on key agreement~\cite{dodis2025triple}, so the two address
+disjoint parts of the protocol and compose directly. Carrying the bandwidth
+advantage into the post-quantum setting is an appealing open problem: a
+signature with a verification key derivable from shared state would give a
+post-quantum attestation at the zero-key cost of Equation~\ref{eq:vk}.
+
+\textbf{Reproducibility and extensions.} The implementation, adversaries and
+traces are public and the evaluation uses an open corpus and open libraries,
+so every figure here can be regenerated, and the Python-over-C prototype gives
+constants a native implementation improves at unchanged operation counts.
+Group
+messaging is the natural extension, and per-epoch attestation and the
+transcript chain both have analogues there.
+
+\section{Conclusion}
+\label{sec:concl}
+
+The Double Ratchet heals confidentiality well and authenticates with a
+symmetric tag, so a leaked chain key forges messages and a corrupted receiver
+impersonates the sender to itself. SIKRE signs each epoch with a scalar adding
+the sender's identity secret to a blind taken from the shared root key, and
+the receiver rebuilds the verification key from material it already holds, so
+the wire grows by a signature and nothing else and an outsider cannot verify
+at all. Binding message keys to the epoch Diffie--Hellman secret confines
+chain-key exposure, and chaining the root to the epoch headers makes a
+disputed history fail fast. Measured against a Double Ratchet baseline in the
+same code base, adversary success falls from 1.00 to 0.00 in three of six
+exposure classes, every goal the baseline loses without the identity key, for
+64 bytes and one signature per epoch. The security analysis also yields a
+general rule for this family of constructions: a verification key may be built
+only from values the verifier derives, never from a group element the prover
+supplies.
+
+\makeatletter\def\IEEEbibitemsep{0pt plus 0.3pt}\makeatother
+\bibliographystyle{IEEEtran}
+\bibliography{refs}
+
+\end{document}

@@ -1,0 +1,128 @@
+[
+ {
+  "exposure": "E1-MsgKey",
+  "goal": "READ",
+  "DR": 1.0,
+  "SIKRE-S": 1.0,
+  "SIKRE-D": 1.0
+ },
+ {
+  "exposure": "E1-MsgKey",
+  "goal": "INJECT",
+  "DR": 1.0,
+  "SIKRE-S": 1.0,
+  "SIKRE-D": 1.0
+ },
+ {
+  "exposure": "E1-MsgKey",
+  "goal": "HIJACK",
+  "DR": 0.0,
+  "SIKRE-S": 0.0,
+  "SIKRE-D": 0.0
+ },
+ {
+  "exposure": "E2-ChainKey",
+  "goal": "READ",
+  "DR": 1.0,
+  "SIKRE-S": 0.0,
+  "SIKRE-D": 0.0
+ },
+ {
+  "exposure": "E2-ChainKey",
+  "goal": "INJECT",
+  "DR": 1.0,
+  "SIKRE-S": 0.0,
+  "SIKRE-D": 0.0
+ },
+ {
+  "exposure": "E2-ChainKey",
+  "goal": "HIJACK",
+  "DR": 0.0,
+  "SIKRE-S": 0.0,
+  "SIKRE-D": 0.0
+ },
+ {
+  "exposure": "E3-RootKey",
+  "goal": "READ",
+  "DR": 0.0,
+  "SIKRE-S": 0.0,
+  "SIKRE-D": 0.0
+ },
+ {
+  "exposure": "E3-RootKey",
+  "goal": "INJECT",
+  "DR": 0.0,
+  "SIKRE-S": 0.0,
+  "SIKRE-D": 0.0
+ },
+ {
+  "exposure": "E3-RootKey",
+  "goal": "HIJACK",
+  "DR": 1.0,
+  "SIKRE-S": 0.0,
+  "SIKRE-D": 0.0
+ },
+ {
+  "exposure": "E4-RatchetSK",
+  "goal": "READ",
+  "DR": 0.0,
+  "SIKRE-S": 0.0,
+  "SIKRE-D": 0.0
+ },
+ {
+  "exposure": "E4-RatchetSK",
+  "goal": "INJECT",
+  "DR": 0.0,
+  "SIKRE-S": 0.0,
+  "SIKRE-D": 0.0
+ },
+ {
+  "exposure": "E4-RatchetSK",
+  "goal": "HIJACK",
+  "DR": 0.0,
+  "SIKRE-S": 0.0,
+  "SIKRE-D": 0.0
+ },
+ {
+  "exposure": "E5-PeerState",
+  "goal": "READ",
+  "DR": 0.0,
+  "SIKRE-S": 0.0,
+  "SIKRE-D": 0.0
+ },
+ {
+  "exposure": "E5-PeerState",
+  "goal": "INJECT",
+  "DR": 0.0,
+  "SIKRE-S": 0.0,
+  "SIKRE-D": 0.0
+ },
+ {
+  "exposure": "E5-PeerState",
+  "goal": "HIJACK",
+  "DR": 1.0,
+  "SIKRE-S": 0.0,
+  "SIKRE-D": 1.0
+ },
+ {
+  "exposure": "E6-IdentityKey",
+  "goal": "READ",
+  "DR": 0.0,
+  "SIKRE-S": 0.0,
+  "SIKRE-D": 0.0
+ },
+ {
+  "exposure": "E6-IdentityKey",
+  "goal": "INJECT",
+  "DR": 0.0,
+  "SIKRE-S": 0.0,
+  "SIKRE-D": 0.0
+ },
+ {
+  "exposure": "E6-IdentityKey",
+  "goal": "HIJACK",
+  "DR": 0.0,
+  "SIKRE-S": 0.0,
+  "SIKRE-D": 0.0
+ }
+]

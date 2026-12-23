@@ -1,0 +1,324 @@
+{
+ "corpus_stats": {
+  "conversations": 300,
+  "messages": 6259,
+  "epochs": 5779,
+  "msgs_per_epoch": 1.0830593528292092
+ },
+ "corpus": {
+  "DR": {
+   "wire": 742976,
+   "payload": 361177,
+   "msgs": 6259,
+   "secs": 0.9501580169998078,
+   "delivered": 6259,
+   "overhead_bytes_per_msg": 61.0,
+   "expansion": 2.0570966589788386,
+   "us_per_msg": 151.80668109918642
+  },
+  "SIKRE-S": {
+   "wire": 1143552,
+   "payload": 361177,
+   "msgs": 6259,
+   "secs": 2.635390690999998,
+   "delivered": 6259,
+   "overhead_bytes_per_msg": 125.0,
+   "expansion": 3.166181678235325,
+   "us_per_msg": 421.0561896469081
+  },
+  "SIKRE-E": {
+   "wire": 1112832,
+   "payload": 361177,
+   "msgs": 6259,
+   "secs": 2.6179583029991136,
+   "delivered": 6259,
+   "overhead_bytes_per_msg": 120.09186771049689,
+   "expansion": 3.0811264283163102,
+   "us_per_msg": 418.27101821363055
+  },
+  "SIKRE-D": {
+   "wire": 1544128,
+   "payload": 361177,
+   "msgs": 6259,
+   "secs": 5.522317595001027,
+   "delivered": 6259,
+   "overhead_bytes_per_msg": 189.0,
+   "expansion": 4.275266697491811,
+   "us_per_msg": 882.300302764184
+  }
+ },
+ "sweep": {
+  "1": {
+   "DR": {
+    "wire": 75000,
+    "payload": 38400,
+    "delivered": 600,
+    "msgs": 600,
+    "secs": 0.1166450560000385,
+    "overhead_bytes_per_msg": 61.0
+   },
+   "SIKRE-S": {
+    "wire": 113400,
+    "payload": 38400,
+    "delivered": 600,
+    "msgs": 600,
+    "secs": 0.3553839149999476,
+    "overhead_bytes_per_msg": 125.0
+   },
+   "SIKRE-E": {
+    "wire": 113400,
+    "payload": 38400,
+    "delivered": 600,
+    "msgs": 600,
+    "secs": 0.35706517399989934,
+    "overhead_bytes_per_msg": 125.0
+   },
+   "SIKRE-D": {
+    "wire": 151800,
+    "payload": 38400,
+    "delivered": 600,
+    "msgs": 600,
+    "secs": 0.7940571190000583,
+    "overhead_bytes_per_msg": 189.0
+   }
+  },
+  "2": {
+   "DR": {
+    "wire": 75000,
+    "payload": 38400,
+    "delivered": 600,
+    "msgs": 600,
+    "secs": 0.06988799999999173,
+    "overhead_bytes_per_msg": 61.0
+   },
+   "SIKRE-S": {
+    "wire": 113400,
+    "payload": 38400,
+    "delivered": 600,
+    "msgs": 600,
+    "secs": 0.19754729699991458,
+    "overhead_bytes_per_msg": 125.0
+   },
+   "SIKRE-E": {
+    "wire": 94200,
+    "payload": 38400,
+    "delivered": 600,
+    "msgs": 600,
+    "secs": 0.18979644799992457,
+    "overhead_bytes_per_msg": 93.0
+   },
+   "SIKRE-D": {
+    "wire": 151800,
+    "payload": 38400,
+    "delivered": 600,
+    "msgs": 600,
+    "secs": 0.3962974190000068,
+    "overhead_bytes_per_msg": 189.0
+   }
+  },
+  "3": {
+   "DR": {
+    "wire": 75000,
+    "payload": 38400,
+    "delivered": 600,
+    "msgs": 600,
+    "secs": 0.048350740000046244,
+    "overhead_bytes_per_msg": 61.0
+   },
+   "SIKRE-S": {
+    "wire": 113400,
+    "payload": 38400,
+    "delivered": 600,
+    "msgs": 600,
+    "secs": 0.13957054699994842,
+    "overhead_bytes_per_msg": 125.0
+   },
+   "SIKRE-E": {
+    "wire": 87800,
+    "payload": 38400,
+    "delivered": 600,
+    "msgs": 600,
+    "secs": 0.13841834100003325,
+    "overhead_bytes_per_msg": 82.33333333333333
+   },
+   "SIKRE-D": {
+    "wire": 151800,
+    "payload": 38400,
+    "delivered": 600,
+    "msgs": 600,
+    "secs": 0.28494689199999357,
+    "overhead_bytes_per_msg": 189.0
+   }
+  },
+  "4": {
+   "DR": {
+    "wire": 75000,
+    "payload": 38400,
+    "delivered": 600,
+    "msgs": 600,
+    "secs": 0.04108661400005076,
+    "overhead_bytes_per_msg": 61.0
+   },
+   "SIKRE-S": {
+    "wire": 113400,
+    "payload": 38400,
+    "delivered": 600,
+    "msgs": 600,
+    "secs": 0.11639021700000285,
+    "overhead_bytes_per_msg": 125.0
+   },
+   "SIKRE-E": {
+    "wire": 84600,
+    "payload": 38400,
+    "delivered": 600,
+    "msgs": 600,
+    "secs": 0.10277793099999144,
+    "overhead_bytes_per_msg": 77.0
+   },
+   "SIKRE-D": {
+    "wire": 151800,
+    "payload": 38400,
+    "delivered": 600,
+    "msgs": 600,
+    "secs": 0.20311455000000933,
+    "overhead_bytes_per_msg": 189.0
+   }
+  },
+  "6": {
+   "DR": {
+    "wire": 75000,
+    "payload": 38400,
+    "delivered": 600,
+    "msgs": 600,
+    "secs": 0.029765850999979193,
+    "overhead_bytes_per_msg": 61.0
+   },
+   "SIKRE-S": {
+    "wire": 113400,
+    "payload": 38400,
+    "delivered": 600,
+    "msgs": 600,
+    "secs": 0.08003489099996841,
+    "overhead_bytes_per_msg": 125.0
+   },
+   "SIKRE-E": {
+    "wire": 81400,
+    "payload": 38400,
+    "delivered": 600,
+    "msgs": 600,
+    "secs": 0.08294847599995592,
+    "overhead_bytes_per_msg": 71.66666666666667
+   },
+   "SIKRE-D": {
+    "wire": 151800,
+    "payload": 38400,
+    "delivered": 600,
+    "msgs": 600,
+    "secs": 0.15201234199992086,
+    "overhead_bytes_per_msg": 189.0
+   }
+  },
+  "8": {
+   "DR": {
+    "wire": 75000,
+    "payload": 38400,
+    "delivered": 600,
+    "msgs": 600,
+    "secs": 0.024968233999970835,
+    "overhead_bytes_per_msg": 61.0
+   },
+   "SIKRE-S": {
+    "wire": 113400,
+    "payload": 38400,
+    "delivered": 600,
+    "msgs": 600,
+    "secs": 0.06937227299999904,
+    "overhead_bytes_per_msg": 125.0
+   },
+   "SIKRE-E": {
+    "wire": 79800,
+    "payload": 38400,
+    "delivered": 600,
+    "msgs": 600,
+    "secs": 0.06875280799999928,
+    "overhead_bytes_per_msg": 69.0
+   },
+   "SIKRE-D": {
+    "wire": 151800,
+    "payload": 38400,
+    "delivered": 600,
+    "msgs": 600,
+    "secs": 0.12000562499997613,
+    "overhead_bytes_per_msg": 189.0
+   }
+  },
+  "12": {
+   "DR": {
+    "wire": 75000,
+    "payload": 38400,
+    "delivered": 600,
+    "msgs": 600,
+    "secs": 0.023274508999975296,
+    "overhead_bytes_per_msg": 61.0
+   },
+   "SIKRE-S": {
+    "wire": 113400,
+    "payload": 38400,
+    "delivered": 600,
+    "msgs": 600,
+    "secs": 0.051555710000002364,
+    "overhead_bytes_per_msg": 125.0
+   },
+   "SIKRE-E": {
+    "wire": 78200,
+    "payload": 38400,
+    "delivered": 600,
+    "msgs": 600,
+    "secs": 0.05315793500005839,
+    "overhead_bytes_per_msg": 66.33333333333333
+   },
+   "SIKRE-D": {
+    "wire": 151800,
+    "payload": 38400,
+    "delivered": 600,
+    "msgs": 600,
+    "secs": 0.08463556499998504,
+    "overhead_bytes_per_msg": 189.0
+   }
+  },
+  "16": {
+   "DR": {
+    "wire": 75000,
+    "payload": 38400,
+    "delivered": 600,
+    "msgs": 600,
+    "secs": 0.02134168799989311,
+    "overhead_bytes_per_msg": 61.0
+   },
+   "SIKRE-S": {
+    "wire": 113400,
+    "payload": 38400,
+    "delivered": 600,
+    "msgs": 600,
+    "secs": 0.04518777999999202,
+    "overhead_bytes_per_msg": 125.0
+   },
+   "SIKRE-E": {
+    "wire": 77432,
+    "payload": 38400,
+    "delivered": 600,
+    "msgs": 600,
+    "secs": 0.045861526999942726,
+    "overhead_bytes_per_msg": 65.05333333333333
+   },
+   "SIKRE-D": {
+    "wire": 151800,
+    "payload": 38400,
+    "delivered": 600,
+    "msgs": 600,
+    "secs": 0.07235980199993719,
+    "overhead_bytes_per_msg": 189.0
+   }
+  }
+ }
+}

@@ -1,0 +1,144 @@
+{
+ "corpus": {
+  "DR": {
+   "chain-key": {
+    "n": 57,
+    "success_at_compromise": 0.053,
+    "ever_success": 0.053,
+    "mean_attack_window": 0.05,
+    "mean_heal_msgs": 0.05
+   },
+   "session-state": {
+    "n": 57,
+    "success_at_compromise": 0.0,
+    "ever_success": 0.035,
+    "mean_attack_window": 0.04,
+    "mean_heal_msgs": 0.09
+   },
+   "session+identity": {
+    "n": 57,
+    "success_at_compromise": 0.0,
+    "ever_success": 0.088,
+    "mean_attack_window": 0.09,
+    "mean_heal_msgs": 0.19
+   }
+  },
+  "SIKRE-S": {
+   "chain-key": {
+    "n": 57,
+    "success_at_compromise": 0.0,
+    "ever_success": 0.0,
+    "mean_attack_window": 0.0,
+    "mean_heal_msgs": 0.0
+   },
+   "session-state": {
+    "n": 57,
+    "success_at_compromise": 0.0,
+    "ever_success": 0.0,
+    "mean_attack_window": 0.0,
+    "mean_heal_msgs": 0.0
+   },
+   "session+identity": {
+    "n": 57,
+    "success_at_compromise": 0.0,
+    "ever_success": 0.053,
+    "mean_attack_window": 0.05,
+    "mean_heal_msgs": 0.11
+   }
+  },
+  "SIKRE-D": {
+   "chain-key": {
+    "n": 57,
+    "success_at_compromise": 0.0,
+    "ever_success": 0.0,
+    "mean_attack_window": 0.0,
+    "mean_heal_msgs": 0.0
+   },
+   "session-state": {
+    "n": 57,
+    "success_at_compromise": 0.0,
+    "ever_success": 0.0,
+    "mean_attack_window": 0.0,
+    "mean_heal_msgs": 0.0
+   },
+   "session+identity": {
+    "n": 57,
+    "success_at_compromise": 0.0,
+    "ever_success": 0.07,
+    "mean_attack_window": 0.07,
+    "mean_heal_msgs": 0.14
+   }
+  }
+ },
+ "burst4": {
+  "DR": {
+   "chain-key": {
+    "n": 40,
+    "success_at_compromise": 0.75,
+    "ever_success": 0.75,
+    "mean_attack_window": 0.75,
+    "mean_heal_msgs": 0.75
+   },
+   "session-state": {
+    "n": 40,
+    "success_at_compromise": 0.0,
+    "ever_success": 1.0,
+    "mean_attack_window": 3.0,
+    "mean_heal_msgs": 5.7
+   },
+   "session+identity": {
+    "n": 40,
+    "success_at_compromise": 0.0,
+    "ever_success": 1.0,
+    "mean_attack_window": 3.0,
+    "mean_heal_msgs": 5.2
+   }
+  },
+  "SIKRE-S": {
+   "chain-key": {
+    "n": 40,
+    "success_at_compromise": 0.0,
+    "ever_success": 0.0,
+    "mean_attack_window": 0.0,
+    "mean_heal_msgs": 0.0
+   },
+   "session-state": {
+    "n": 40,
+    "success_at_compromise": 0.0,
+    "ever_success": 0.0,
+    "mean_attack_window": 0.0,
+    "mean_heal_msgs": 0.0
+   },
+   "session+identity": {
+    "n": 40,
+    "success_at_compromise": 0.0,
+    "ever_success": 1.0,
+    "mean_attack_window": 3.0,
+    "mean_heal_msgs": 5.4
+   }
+  },
+  "SIKRE-D": {
+   "chain-key": {
+    "n": 40,
+    "success_at_compromise": 0.0,
+    "ever_success": 0.0,
+    "mean_attack_window": 0.0,
+    "mean_heal_msgs": 0.0
+   },
+   "session-state": {
+    "n": 40,
+    "success_at_compromise": 0.0,
+    "ever_success": 0.0,
+    "mean_attack_window": 0.0,
+    "mean_heal_msgs": 0.0
+   },
+   "session+identity": {
+    "n": 40,
+    "success_at_compromise": 0.0,
+    "ever_success": 1.0,
+    "mean_attack_window": 3.0,
+    "mean_heal_msgs": 5.62
+   }
+  }
+ }
+}
