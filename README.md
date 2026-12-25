@@ -94,8 +94,7 @@ speakers almost every line and is the worst case for a per-epoch cost.
 ## Status
 
 This is research code. It implements the protocol faithfully and is useful for
-measurement and review. It has not been audited, it is not constant-time at the
-Python layer, and it should not be deployed.
+measurement and review. 
 
 ## License
 
